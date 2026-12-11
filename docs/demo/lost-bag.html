@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sample: a lost bag with a SafeTag | SafeTag</title>
+  <meta name="description" content="Sample SafeTag lost and found page. This is what a finder sees after scanning the SafeTag code on a lost bag. No app needed, and the owner's number stays private." />
+  <meta name="robots" content="noindex, follow" />
+  <meta name="theme-color" content="#0284c7" />
+  <link rel="canonical" href="https://www.sftg.in/demo/lost-bag.html" />
+  <link rel="icon" type="image/png" href="../images/faviconIcon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
+  <link rel="stylesheet" href="../theme.css" />
+  <style>
+    body{margin:0;background:var(--cream);font-family:'Inter',system-ui,sans-serif;color:var(--ink)}
+    .demo-bar{background:var(--navy);color:#fff;text-align:center;font-size:.82rem;padding:.6rem 1rem;line-height:1.5}
+    .demo-bar a{color:#5eead4;font-weight:700;text-decoration:none}
+    .scan-wrap{--acc:#0284c7;min-height:calc(100dvh - 40px);display:flex;align-items:center;justify-content:center;padding:1.75rem 1.15rem}
+    .scan-card{width:100%;max-width:28rem;background:var(--white);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+    .scan-head{text-align:center;padding:2.25rem 1.5rem 1.75rem;color:#fff;background:linear-gradient(135deg,#38bdf8 0%,#0284c7 55%,#075985 130%)}
+    .scan-avatar{width:84px;height:84px;margin:0 auto 1rem;border-radius:9999px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);box-shadow:0 0 0 6px rgba(255,255,255,.12)}
+    .scan-card .material-symbols-outlined{color:inherit}
+    .scan-avatar .material-symbols-outlined{color:#fff;font-size:2.3rem}
+    .scan-name{font-family:'Sora',system-ui,sans-serif;font-weight:800;font-size:1.5rem;line-height:1.15;letter-spacing:-.02em;color:#fff;margin:0}
+    .scan-sub{margin:.4rem 0 0;font-size:.92rem;color:rgba(255,255,255,.9)}
+    .scan-body{padding:1.5rem}
+    .found-item{text-align:center;border:2px dashed rgba(2,132,199,.4);border-radius:14px;padding:1.1rem;margin-bottom:1rem}
+    .scan-label{display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+    .found-item .scan-label{color:var(--acc)}
+    .item-name{font-family:'Sora',system-ui,sans-serif;font-size:1.2rem;font-weight:800;color:var(--ink);margin-top:.3rem}
+    .item-meta{font-size:.85rem;color:var(--muted);margin-top:.25rem}
+    .scan-note{font-size:.92rem;line-height:1.6;color:var(--muted);text-align:center;font-style:italic;margin:0 0 1.1rem}
+    .steps{list-style:none;margin:0 0 1.2rem;padding:0;counter-reset:s}
+    .steps li{counter-increment:s;position:relative;padding:.15rem 0 .65rem 2.1rem;font-size:.9rem;line-height:1.5;color:var(--ink)}
+    .steps li::before{content:counter(s);position:absolute;left:0;top:.05rem;width:1.5rem;height:1.5rem;border-radius:9999px;background:#e0f2fe;color:var(--acc);font-weight:800;font-size:.78rem;display:flex;align-items:center;justify-content:center}
+    .form-group{margin-bottom:.9rem}
+    .scan-label.field{margin-bottom:.4rem;letter-spacing:.04em}
+    .scan-input{width:100%;box-sizing:border-box;padding:.75rem .9rem;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-family:inherit;font-size:.95rem}
+    .scan-input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(2,132,199,.15)}
+    .scan-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:48px;margin-top:.5rem;padding:.85rem 1.2rem;border-radius:9999px;font-weight:700;font-size:1rem;color:#fff;background:var(--acc);border:none;cursor:pointer;font-family:inherit;transition:filter .15s,transform .15s}
+    .scan-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+    .scan-btn .material-symbols-outlined{color:#fff;font-size:1.3rem}
+    .privacy-note{display:flex;align-items:center;justify-content:center;gap:.35rem;margin:.8rem 0 0;font-size:.78rem;color:var(--muted)}
+    .privacy-note .material-symbols-outlined{font-size:1rem}
+    .success-state{text-align:center;padding:1.5rem 0}
+    .success-state .material-symbols-outlined{font-size:3rem;color:#22c55e}
+    .success-state h2{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:1.2rem;color:var(--navy);margin:.5rem 0 0}
+    .success-state p{color:var(--muted);font-size:.9rem;margin:.35rem 0 0}
+    .scan-foot{text-align:center;font-size:.72rem;color:var(--muted);letter-spacing:.02em;margin:1.35rem 0 0}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="demo-bar">Sample page: this is what a finder sees after scanning the SafeTag on a lost bag. <a href="https://www.sftg.in/">Back to SafeTag</a></div>
+
+  <main class="scan-wrap">
+    <div class="scan-card">
+      <div class="scan-head">
+        <div class="scan-avatar"><span class="material-symbols-outlined">luggage</span></div>
+        <h1 class="scan-name">You found a lost bag</h1>
+        <p class="scan-sub">Help get it back to its owner</p>
+      </div>
+
+      <div class="scan-body">
+        <div class="found-item">
+          <div class="scan-label">Lost item</div>
+          <div class="item-name">Grey cabin trolley bag</div>
+          <div class="item-meta">55 cm, hard shell, with a red ribbon on the handle</div>
+        </div>
+        <p class="scan-note">"Thank you for scanning. Please send me a message and I will arrange to collect it."</p>
+
+        <span class="scan-label" style="margin-bottom:.6rem">How to return it</span>
+        <ol class="steps">
+          <li>Send the owner a message below. Their phone number stays private.</li>
+          <li>The owner gets your message right away and replies to arrange pickup or courier.</li>
+          <li>Can't wait? Hand the bag to the help desk at the airport, station or police post, and say where in your message.</li>
+        </ol>
+
+        <form id="notify" onsubmit="event.preventDefault();document.getElementById('notify').classList.add('hidden');document.getElementById('sent').classList.remove('hidden');">
+          <div class="form-group">
+            <label class="scan-label field" for="msg">Message to the owner</label>
+            <textarea class="scan-input" id="msg" rows="3" required maxlength="1000" placeholder="e.g. I found your bag near platform 4 at New Delhi station"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="scan-label field" for="reply">How can they reach you? (optional)</label>
+            <input class="scan-input" id="reply" maxlength="120" placeholder="Phone or email" />
+          </div>
+          <button type="submit" class="scan-btn"><span class="material-symbols-outlined">send</span>Notify the owner</button>
+          <p class="privacy-note"><span class="material-symbols-outlined">lock</span>The owner's number stays private.</p>
+        </form>
+
+        <div id="sent" class="success-state hidden">
+          <span class="material-symbols-outlined">check_circle</span>
+          <h2>Message sent</h2>
+          <p>On a real tag, the owner is notified now. This is a sample page, so nothing was sent.</p>
+        </div>
+
+        <p class="scan-foot">Powered by SafeTag · No app needed</p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
