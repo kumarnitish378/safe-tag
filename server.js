@@ -151,6 +151,20 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
 // -----------------------------------------------------------------------------
+// Health check — registered before every other middleware on purpose: no
+// session row, no CSRF token and no database query, so an uptime pinger can
+// keep the Render free instance awake without waking the Neon database.
+// -----------------------------------------------------------------------------
+app.get('/healthz', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.type('text/plain').send('ok');
+});
+app.head('/healthz', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.status(200).end();
+});
+
+// -----------------------------------------------------------------------------
 // Middleware
 // -----------------------------------------------------------------------------
 app.use(compression());

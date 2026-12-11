@@ -113,6 +113,28 @@ curl https://safetag.onrender.com/store
 curl https://safetag.onrender.com/TESTACT1/testkey00001
 ```
 
+### Keep the free instance awake (optional)
+
+Render's free plan puts the app to sleep after 15 minutes without traffic, and the
+next visitor waits about a minute while it wakes. A ping to `/healthz` every 10
+minutes keeps it awake. `/healthz` answers `ok` without touching the database, so
+Neon can still pause the database between real visits.
+
+Two ways to ping it (running both is fine):
+
+1. **GitHub Actions (already in the repo):** `.github/workflows/keep-awake.yml`
+   runs every 10 minutes. Nothing to set up. GitHub can run scheduled jobs late,
+   and it switches them off if the repo has no commits for 60 days.
+2. **UptimeRobot (free account):** sign in, choose *Add New Monitor*, pick
+   *HTTP(s)*, give it a name such as SafeTag, paste
+   `https://safe-tag.onrender.com/healthz` as the URL, set the interval to
+   10 minutes (5 is also fine), and save. It also emails you if the site goes down.
+   **cron-job.org** works the same way: *Create cronjob*, paste the same URL,
+   choose every 10 minutes, and save.
+
+A single always-on service uses about 744 of the 750 free instance hours Render
+gives each month, so keep only one free service awake at a time.
+
 ### Step 6 — Add Custom Domain (optional but recommended)
 
 1. Render Web Service → **Settings → Custom Domains**
