@@ -55,8 +55,13 @@ describe('Multi-type scan dispatch — GET /t/:code', () => {
 
     const res = await request(app).get('/t/carAA1234');
     expect(res.status).toBe(200);
-    expect(res.text).not.toMatch(/9876500000/);            // number never sent to the page
-    expect(res.text).toMatch(/\/t\/carAA1234\/notify/);    // reachable only via relay form
+    expect(res.text).not.toMatch(/9876500000/);            // number never shown as text
+    expect(res.text).toMatch(/id="vhActions"/);            // Call / SMS / WhatsApp buttons
+    expect(res.text).toMatch(/data-act="call"/);
+    expect(res.text).toMatch(/data-act="sms"/);
+    expect(res.text).toMatch(/data-act="wa"/);
+    expect(res.text).toMatch(new RegExp(Buffer.from('9876500000').toString('base64')));
+    expect(res.text).not.toMatch(/\/t\/carAA1234\/notify/); // no message form
   });
 });
 

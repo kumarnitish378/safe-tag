@@ -23,6 +23,12 @@
   .st-btn .material-symbols-outlined{font-size:1.2rem;color:currentColor}
   .st-btn-acc{background:var(--acc);color:#111827}
   .st-btn-acc:hover{filter:brightness(1.06);transform:translateY(-1px)}
+  .st-btn-out{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+  .st-btn-out:hover{border-color:var(--acc)}
+  .st-btn-out .material-symbols-outlined{color:var(--acc)}
+  .st-btn-wa{background:#16a34a;color:#fff}
+  .st-btn-wa:hover{filter:brightness(1.06);transform:translateY(-1px)}
+  .st-actions{display:flex;flex-direction:column;gap:.6rem;margin-top:1.1rem}
   .st-private{display:flex;align-items:center;justify-content:center;gap:.35rem;font-size:.78rem;color:var(--muted);text-align:center;margin-top:.15rem}
   .st-private .material-symbols-outlined{font-size:1rem;color:var(--acc)}
   .st-foot{text-align:center;font-size:.72rem;color:var(--muted);margin-top:1.25rem;letter-spacing:.02em}
@@ -41,32 +47,44 @@
       <p class="st-note">Registered to <strong style="color:var(--ink);"><%= p.name %></strong></p>
       <% if (p.note) { %><p class="st-note" style="font-style:italic;margin-top:.4rem;">"<%= p.note %>"</p><% } %>
 
-      <% if (notified) { %>
-        <div class="st-sent">
-          <span class="material-symbols-outlined">check_circle</span>
-          <h2>Message sent</h2>
-          <p>The owner has been notified. Thank you!</p>
+      <%
+        // Call / SMS / WhatsApp buttons, same as Lost & Found. The number is
+        // base64-encoded so it never appears as plain digits or tel: links in the
+        // page source; JS builds the links.
+      %>
+      <% if (p.contact) { %>
+        <div class="st-actions" id="vhActions"
+             data-n="<%= Buffer.from(String(p.contact), 'utf8').toString('base64') %>"
+             data-plate="<%= p.vehicleNo || '' %>">
+          <a class="st-btn st-btn-acc" data-act="call" href="#"><span class="material-symbols-outlined">call</span>Call the owner</a>
+          <a class="st-btn st-btn-out" data-act="sms" href="#"><span class="material-symbols-outlined">sms</span>Send an SMS</a>
+          <a class="st-btn st-btn-wa" data-act="wa" href="#" target="_blank" rel="noopener"><span class="material-symbols-outlined">chat</span>WhatsApp the owner</a>
+          <p class="st-private"><span class="material-symbols-outlined">lock</span>The owner's number is never shown on this page.</p>
         </div>
-      <% } else { %>
-        <form method="POST" action="/t/<%= tag_id %>/notify" class="space-y-3 mt-4">
-          <%- include('../layout/_csrf') %>
-          <input type="text" name="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true" />
-          <div>
-            <label class="label">Message to the owner</label>
-            <textarea class="input" name="message" rows="3" required maxlength="1000"
-              placeholder="e.g. Your lights are on / you're blocking the exit"></textarea>
-          </div>
-          <div>
-            <label class="label">How can they reach you? (optional)</label>
-            <input class="input" name="reply" maxlength="120" placeholder="Phone or email" />
-          </div>
-          <button type="submit" class="st-btn st-btn-acc"><span class="material-symbols-outlined">send</span>Notify the owner</button>
-          <p class="st-private"><span class="material-symbols-outlined">lock</span>The owner's number stays private.</p>
-        </form>
       <% } %>
     </div>
   </div>
   <p class="st-foot">Powered by SafeTag</p>
 </div>
+
+<script>
+(function () {
+  var box = document.getElementById('vhActions');
+  if (!box) return;
+  var n = '';
+  try { n = atob(box.getAttribute('data-n') || ''); } catch (e) {}
+  n = n.replace(/\D/g, '');
+  if (!n) { box.parentNode.removeChild(box); return; }
+  var plate = box.getAttribute('data-plate') || '';
+  var msg = encodeURIComponent('Hi, I am near your vehicle' + (plate ? ' ' + plate : '') + ' (SafeTag).');
+  var links = box.querySelectorAll('[data-act]');
+  for (var i = 0; i < links.length; i++) {
+    var act = links[i].getAttribute('data-act');
+    links[i].href = act === 'call' ? 'tel:+91' + n
+                  : act === 'sms'  ? 'sms:+91' + n + '?body=' + msg
+                  : 'https://wa.me/91' + n + '?text=' + msg;
+  }
+})();
+</script>
 
 <%- include('../layout/_foot', { hideFooter: true }) %>
