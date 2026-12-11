@@ -552,7 +552,6 @@ app.get('/t/:code([a-zA-Z0-9]{8,9})', async (req, res) => {
       title: def.label, noIndex: true, tag_id: canonical, p, typeDef: def,
       submitted: req.query.done === '1',
       notified: req.query.notified === '1',
-      LOSTFOUND_CONTACT_ON: tagTypes.LOSTFOUND_CONTACT_ON,
     });
   } catch (e) {
     return res.status(500).render('500', { title: 'Unable to reach server' });
