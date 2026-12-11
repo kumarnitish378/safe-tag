@@ -30,6 +30,14 @@
     .success-state .material-symbols-outlined{font-size:3rem;color:#22c55e}
     .success-state h2{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:1.2rem;color:var(--navy);margin-top:.5rem}
     .success-state p{color:var(--muted);font-size:.9rem;margin-top:.35rem}
+    .scan-btn-outline{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+    .scan-btn-outline:hover{filter:none;border-color:var(--acc);color:var(--acc)}
+    .scan-btn-outline .material-symbols-outlined{color:var(--acc)}
+    .scan-btn-wa{background:#16a34a}
+    .contact-actions{margin-bottom:1.1rem}
+    .contact-actions .scan-btn:first-child{margin-top:0}
+    .or-divider{display:flex;align-items:center;gap:.6rem;margin:1.1rem 0 .9rem;font-size:.78rem;color:var(--muted);text-align:center}
+    .or-divider::before,.or-divider::after{content:"";flex:1;height:1px;background:var(--line)}
     .scan-foot{text-align:center;font-size:.72rem;color:var(--muted);letter-spacing:.02em;margin-top:1.35rem}
     .hidden{display:none}
   </style>
@@ -49,6 +57,23 @@
         <% if (p.reward) { %><div><span class="reward-chip"><span class="material-symbols-outlined">redeem</span>Reward: <%= p.reward %></span></div><% } %>
       </div>
       <% if (p.note) { %><p class="scan-note">"<%= p.note %>"</p><% } %>
+
+      <%
+        // Contact buttons only when the owner opted in at activation. The number is
+        // base64-encoded so it never appears as plain digits or tel: links in the
+        // page source (same approach as the emergency page); JS builds the links.
+        var showContact = !!p.contact && p.showContact === LOSTFOUND_CONTACT_ON;
+      %>
+      <% if (showContact) { %>
+        <div class="contact-actions" id="lfActions"
+             data-n="<%= Buffer.from(String(p.contact), 'utf8').toString('base64') %>"
+             data-item="<%= p.itemName || '' %>">
+          <a class="scan-btn" data-act="call" href="#"><span class="material-symbols-outlined">call</span>Call the owner</a>
+          <a class="scan-btn scan-btn-outline" data-act="sms" href="#"><span class="material-symbols-outlined">sms</span>Send an SMS</a>
+          <a class="scan-btn scan-btn-wa" data-act="wa" href="#" target="_blank" rel="noopener"><span class="material-symbols-outlined">chat</span>WhatsApp the owner</a>
+        </div>
+        <% if (!notified) { %><p class="or-divider">or leave a message without sharing your number</p><% } %>
+      <% } %>
 
       <% if (notified) { %>
         <div class="success-state">
@@ -70,7 +95,7 @@
             <input class="scan-input" name="reply" maxlength="120" placeholder="Phone or email" />
           </div>
           <button type="submit" class="scan-btn"><span class="material-symbols-outlined">send</span>Notify the owner</button>
-          <p class="privacy-note"><span class="material-symbols-outlined">lock</span>The owner's number stays private.</p>
+          <p class="privacy-note"><span class="material-symbols-outlined">lock</span><%= showContact ? 'Your own number stays private when you leave a message.' : "The owner's number stays private." %></p>
         </form>
       <% } %>
 
@@ -78,5 +103,24 @@
     </div>
   </div>
 </div>
+
+<script>
+(function () {
+  var box = document.getElementById('lfActions');
+  if (!box) return;
+  var n = '';
+  try { n = atob(box.getAttribute('data-n') || ''); } catch (e) {}
+  n = n.replace(/\D/g, '');
+  if (!n) { box.parentNode.removeChild(box); return; }
+  var msg = encodeURIComponent('Hi, I found your ' + (box.getAttribute('data-item') || 'item') + ' (SafeTag).');
+  var links = box.querySelectorAll('[data-act]');
+  for (var i = 0; i < links.length; i++) {
+    var act = links[i].getAttribute('data-act');
+    links[i].href = act === 'call' ? 'tel:+91' + n
+                  : act === 'sms'  ? 'sms:+91' + n + '?body=' + msg
+                  : 'https://wa.me/91' + n + '?text=' + msg;
+  }
+})();
+</script>
 
 <%- include('../layout/_foot', { hideFooter: true }) %>

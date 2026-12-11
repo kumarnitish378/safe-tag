@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>SafeTag on luggage: what happens when a bag is found | SafeTag</title>
-  <meta name="description" content="Sample SafeTag Lost &amp; Found page. See how a bag owner activates the tag, what a finder sees after scanning it, and how the owner gets the finder's message, with the owner's number kept private." />
+  <meta name="description" content="Sample SafeTag Lost &amp; Found page. See how a bag owner activates the tag and picks Lost &amp; Found, and how a finder can call, SMS or WhatsApp the owner in one tap after scanning it." />
   <meta name="robots" content="noindex, follow" />
   <meta name="theme-color" content="#0D9488" />
   <link rel="canonical" href="https://www.sftg.in/demo/lost-bag.html" />
@@ -43,6 +43,14 @@
     .success-state h3{font-size:1.2rem;margin:.5rem 0 0}
     .success-state p{color:var(--muted);font-size:.9rem;margin:.35rem 0 0}
     .scan-foot{text-align:center;font-size:.72rem;color:var(--muted);margin:1.2rem 0 0}
+    .scan-btn{text-decoration:none}
+    .scan-btn-outline{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+    .scan-btn-outline .material-symbols-outlined{color:var(--acc)}
+    .scan-btn-wa{background:#16a34a}
+    .contact-actions .scan-btn:first-child{margin-top:0}
+    .demo-hint{margin:.7rem 0 0;padding:.6rem .8rem;border-radius:12px;background:#f0f9ff;color:#075985;font-size:.82rem;text-align:center}
+    .or-divider{display:flex;align-items:center;gap:.6rem;margin:1.1rem 0 .9rem;font-size:.78rem;color:var(--muted);text-align:center}
+    .or-divider::before,.or-divider::after{content:"";flex:1;height:1px;background:var(--line)}
     .sample-tag{display:block;text-align:center;font-size:.8rem;color:var(--muted);margin-top:.9rem}
     .hidden{display:none}
     .flow-who{display:inline-block;margin-bottom:.6rem;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-d)}
@@ -78,7 +86,7 @@
         <img src="../images/usecase-traveler.jpg" alt="A traveller with a backpack" width="720" height="480" fetchpriority="high" />
       </div>
       <div class="hero-body rv in">
-        <p class="lead">A SafeTag on a bag works like every SafeTag. Anyone who finds the bag scans the QR code or taps the NFC chip with any phone, and can message the owner straight away. <strong>No app, and the owner's number is never shown.</strong></p>
+        <p class="lead">A SafeTag on a bag works like every SafeTag. Anyone who finds the bag scans the QR code or taps the NFC chip with any phone, and can call, SMS or WhatsApp the owner in one tap. <strong>No app, and the number isn't printed on the tag.</strong></p>
         <div class="hero-cta">
           <a class="btn" href="#finder">See what a finder sees →</a>
           <a class="btn-ghost" href="#how">How it works</a>
@@ -86,7 +94,7 @@
         <div class="hero-trust">
           <span><span class="material-symbols-outlined">check_circle</span>No app needed</span>
           <span><span class="material-symbols-outlined">smartphone</span>Works on any phone</span>
-          <span><span class="material-symbols-outlined">lock</span>Owner's number stays private</span>
+          <span><span class="material-symbols-outlined">call</span>Call, SMS or WhatsApp in one tap</span>
         </div>
       </div>
     </div>
@@ -101,9 +109,9 @@
     </div>
     <div class="wrap">
       <div class="steps">
-        <div class="step rv"><div class="n">1</div><h3>Activate</h3><p>The owner scans their new tag. It opens the tag's setup page in the browser, where they describe the bag, add their mobile number (kept private), an optional reward and a note for the finder, then activate.</p></div>
-        <div class="step rv"><div class="n">2</div><h3>Someone finds it</h3><p>The finder scans the QR code or taps the NFC chip. They see the bag's description and the owner's note, and send the owner a message with a way to reach them.</p></div>
-        <div class="step rv"><div class="n">3</div><h3>The owner gets it back</h3><p>The finder's message appears under Messages in the owner's SafeTag dashboard. The owner contacts the finder using the details they left.</p></div>
+        <div class="step rv"><div class="n">1</div><h3>Activate</h3><p>The owner scans their new tag. On a Universal tag they pick Lost &amp; Found from the list of templates, then describe the bag, add their mobile number, an optional reward and a note for the finder, and choose whether to show Call, SMS and WhatsApp buttons.</p></div>
+        <div class="step rv"><div class="n">2</div><h3>Someone finds it</h3><p>The finder scans the QR code or taps the NFC chip. They see the bag's description and the owner's note, with buttons to call, SMS or WhatsApp the owner.</p></div>
+        <div class="step rv"><div class="n">3</div><h3>The owner gets it back</h3><p>One tap opens the finder's phone dialer, SMS app or WhatsApp with the owner's number ready. A finder who would rather not call can leave a message instead, and it shows under Messages in the owner's dashboard.</p></div>
       </div>
     </div>
   </section>
@@ -113,9 +121,9 @@
     <div class="wrap preview-grid">
       <div class="rv">
         <span class="eyebrow">What a finder sees</span>
-        <h2 style="margin-top:1rem">Clear, quick, and private.</h2>
-        <p class="lead" style="margin-top:1rem">This is the page a SafeTag Lost &amp; Found tag opens when it is scanned. The finder sees only what the owner chose to share. Their message goes to the owner's SafeTag dashboard, so the owner's number is never on screen.</p>
-        <p class="lead" style="margin-top:1rem">Try it: type a message and press Notify the owner.</p>
+        <h2 style="margin-top:1rem">One tap to reach the owner.</h2>
+        <p class="lead" style="margin-top:1rem">This is the page a SafeTag Lost &amp; Found tag opens when it is scanned. The finder sees only what the owner chose to share, and the buttons the owner turned on at activation.</p>
+        <p class="lead" style="margin-top:1rem">Try it: press Call, SMS or WhatsApp. On a real tag each one opens the phone's own app with the owner's number.</p>
       </div>
       <div class="rv">
         <div class="scan-card">
@@ -132,6 +140,14 @@
             </div>
             <p class="scan-note">"Thank you for helping! My clothes and work papers are inside."</p>
 
+            <div class="contact-actions">
+              <a class="scan-btn" href="#finder" data-demo="dialer"><span class="material-symbols-outlined">call</span>Call the owner</a>
+              <a class="scan-btn scan-btn-outline" href="#finder" data-demo="SMS app"><span class="material-symbols-outlined">sms</span>Send an SMS</a>
+              <a class="scan-btn scan-btn-wa" href="#finder" data-demo="WhatsApp"><span class="material-symbols-outlined">chat</span>WhatsApp the owner</a>
+              <p id="demoHint" class="demo-hint hidden"></p>
+            </div>
+            <p class="or-divider">or leave a message without sharing your number</p>
+
             <form id="notifyForm" onsubmit="document.getElementById('notifyForm').classList.add('hidden');document.getElementById('notifyDone').classList.remove('hidden');return false;">
               <div class="form-group">
                 <label class="scan-label field" for="msg">Message to the owner</label>
@@ -142,7 +158,7 @@
                 <input class="scan-input" id="reply" maxlength="120" placeholder="Phone or email" />
               </div>
               <button type="submit" class="scan-btn"><span class="material-symbols-outlined">send</span>Notify the owner</button>
-              <p class="privacy-note"><span class="material-symbols-outlined">lock</span>The owner's number stays private.</p>
+              <p class="privacy-note"><span class="material-symbols-outlined">lock</span>Your own number stays private when you leave a message.</p>
             </form>
 
             <div id="notifyDone" class="success-state hidden">
@@ -154,7 +170,7 @@
             <p class="scan-foot">Powered by SafeTag</p>
           </div>
         </div>
-        <span class="sample-tag">Sample page with made-up details. Nothing you type here is sent.</span>
+        <span class="sample-tag">Sample page with made-up details. The buttons dial no one and nothing you type here is sent.</span>
       </div>
     </div>
   </section>
@@ -170,7 +186,7 @@
       <div class="feat">
         <div class="fcard rv"><div class="ic"><span class="material-symbols-outlined">qr_code_2</span></div><span class="flow-who">Brand</span><h3>Order a batch of codes</h3><p>In the SafeTag manufacturer portal, choose the tag type and how many codes you need. Each batch gives you a file with every tag's link and QR code.</p></div>
         <div class="fcard rv"><div class="ic"><span class="material-symbols-outlined">sell</span></div><span class="flow-who">Brand</span><h3>Print it on the bag</h3><p>Put the QR code on a luggage tag, a label or a card inside the bag. Each code stays inactive until the buyer sets it up.</p></div>
-        <div class="fcard rv"><div class="ic"><span class="material-symbols-outlined">how_to_reg</span></div><span class="flow-who">Customer</span><h3>The buyer activates it</h3><p>The buyer scans the tag and fills in their details in a couple of minutes. With a Universal tag they can pick another use instead, such as a medical emergency profile.</p></div>
+        <div class="fcard rv"><div class="ic"><span class="material-symbols-outlined">how_to_reg</span></div><span class="flow-who">Customer</span><h3>The buyer activates it</h3><p>The buyer scans the tag, picks Lost &amp; Found and fills in their details in a couple of minutes. With a Universal tag they can pick another use instead, such as a medical emergency profile.</p></div>
       </div>
     </div>
   </section>
@@ -183,7 +199,7 @@
         <h2 style="margin-top:1rem">Private by design.</h2>
       </div>
       <div class="privacy-grid">
-        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">visibility_off</span></div><div><b>No number on screen</b><p>The finder never sees the owner's mobile number. Messages go to the owner's SafeTag dashboard.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">visibility_off</span></div><div><b>No number on the tag</b><p>The number is never printed on the bag. Call, SMS and WhatsApp buttons show only if the owner turns them on; otherwise the finder leaves a message.</p></div></div>
         <div class="pitem"><div class="ic"><span class="material-symbols-outlined">checklist</span></div><div><b>The owner chooses what shows</b><p>The reward and the note are optional, and the owner can change the details anytime.</p></div></div>
         <div class="pitem"><div class="ic"><span class="material-symbols-outlined">smartphone</span></div><div><b>No app on either side</b><p>The tag opens a normal web page. The finder doesn't need an app or an account to help.</p></div></div>
         <div class="pitem"><div class="ic"><span class="material-symbols-outlined">medical_services</span></div><div><b>Built on SafeTag's emergency ID</b><p>The same platform runs SafeTag's medical tags. <a href="https://safe-tag.onrender.com/demo" target="_blank" rel="noopener" style="color:var(--teal-d);font-weight:700">See the live emergency demo</a>.</p></div></div>
@@ -224,6 +240,15 @@
       els.forEach(function(e){io.observe(e)});
     })();
     document.getElementById('yr').textContent = new Date().getFullYear();
+    // Sample buttons dial no one: they only say what a real tag would open.
+    document.querySelectorAll('[data-demo]').forEach(function(a){
+      a.addEventListener('click', function(ev){
+        ev.preventDefault();
+        var h = document.getElementById('demoHint');
+        h.textContent = 'On a real tag, this opens your ' + a.getAttribute('data-demo') + ' with the owner\'s number ready.';
+        h.classList.remove('hidden');
+      });
+    });
   </script>
 </body>
 </html>

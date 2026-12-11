@@ -244,3 +244,41 @@ describe('Contact relay — POST /t/:code/notify', () => {
     expect(prisma.submission.create).not.toHaveBeenCalled();
   });
 });
+
+describe('Lost & Found contact buttons (opt-in)', () => {
+  const tagTypes = require('../../lib/tagTypes');
+
+  it('shows no contact buttons by default and never leaks the number', async () => {
+    prisma.tag.findUnique.mockResolvedValue({ tagId: 'bagAA1234', tagType: 'lostfound', isActive: true });
+    prisma.tagProfile.findUnique.mockResolvedValue({
+      data: JSON.stringify({ itemName: 'Grey trolley', contact: '9876500000' }),
+    });
+    const res = await request(app).get('/t/bagAA1234');
+    expect(res.status).toBe(200);
+    expect(res.text).not.toMatch(/9876500000/);
+    expect(res.text).not.toMatch(/id="lfActions"/);
+    expect(res.text).toMatch(/\/t\/bagAA1234\/notify/);
+  });
+
+  it('shows Call, SMS and WhatsApp when the owner opted in, without plain digits in the page', async () => {
+    prisma.tag.findUnique.mockResolvedValue({ tagId: 'bagAA1234', tagType: 'lostfound', isActive: true });
+    prisma.tagProfile.findUnique.mockResolvedValue({
+      data: JSON.stringify({ itemName: 'Grey trolley', contact: '9876500000', showContact: tagTypes.LOSTFOUND_CONTACT_ON }),
+    });
+    const res = await request(app).get('/t/bagAA1234');
+    expect(res.status).toBe(200);
+    expect(res.text).toMatch(/id="lfActions"/);
+    expect(res.text).toMatch(/data-act="call"/);
+    expect(res.text).toMatch(/data-act="sms"/);
+    expect(res.text).toMatch(/data-act="wa"/);
+    expect(res.text).toMatch(new RegExp(Buffer.from('9876500000').toString('base64')));
+    expect(res.text).not.toMatch(/9876500000/);
+    expect(res.text).toMatch(/\/t\/bagAA1234\/notify/); // message form still offered
+  });
+
+  it('accepts only the two contact-button choices at activation', () => {
+    const f = tagTypes.getType('lostfound').fields.find(x => x.name === 'showContact');
+    expect(f.required).toBeFalsy();
+    expect(f.options).toEqual([tagTypes.LOSTFOUND_CONTACT_OFF, tagTypes.LOSTFOUND_CONTACT_ON]);
+  });
+});
