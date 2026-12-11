@@ -11,6 +11,31 @@ beforeEach(() => {
 });
 
 // ---------------------------------------------------------------------------
+// Health check (keep-awake pings)
+// ---------------------------------------------------------------------------
+
+describe('GET /healthz', () => {
+  it('answers ok without a session cookie or a database call', async () => {
+    jest.clearAllMocks();
+    const res = await request(app).get('/healthz');
+    expect(res.status).toBe(200);
+    expect(res.text).toBe('ok');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect(res.headers['cache-control']).toBe('no-store');
+    const dbCalls = Object.values(prisma)
+      .flatMap(m => (m && typeof m === 'object') ? Object.values(m) : [m])
+      .filter(fn => fn && fn.mock && fn.mock.calls.length > 0);
+    expect(dbCalls).toHaveLength(0);
+  });
+
+  it('answers HEAD requests too', async () => {
+    const res = await request(app).head('/healthz');
+    expect(res.status).toBe(200);
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Static / marketing pages
 // ---------------------------------------------------------------------------
 

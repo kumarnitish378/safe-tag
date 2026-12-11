@@ -1,0 +1,37 @@
+name: Keep Render awake
+
+# Pings the app's /healthz every 10 minutes so the Render free instance does
+# not spin down after 15 idle minutes. /healthz touches no database, so the
+# Neon database can still scale to zero between real visits.
+#
+# GitHub may run scheduled jobs late (sometimes by 10-20 minutes) under load,
+# so an outside pinger (UptimeRobot or cron-job.org, see DEPLOY.md) is the
+# more reliable option. Running both is fine.
+#
+# Override the address with a repository variable named KEEPAWAKE_URL.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /healthz
+        env:
+          URL: ${{ vars.KEEPAWAKE_URL || 'https://safe-tag.onrender.com/healthz' }}
+        run: |
+          # A cold start can take close to a minute, so allow a long timeout.
+          curl --fail --silent --show-error --max-time 90 \
+               --retry 2 --retry-delay 10 --retry-all-errors \
+               -A "safetag-keep-awake" "$URL"
+          echo
