@@ -257,7 +257,7 @@ describe('Lost & Found contact buttons (opt-in)', () => {
     expect(res.status).toBe(200);
     expect(res.text).not.toMatch(/9876500000/);
     expect(res.text).not.toMatch(/id="lfActions"/);
-    expect(res.text).toMatch(/\/t\/bagAA1234\/notify/);
+    expect(res.text).not.toMatch(/\/t\/bagAA1234\/notify/); // no message form on Lost & Found
   });
 
   it('shows Call, SMS and WhatsApp when the owner opted in, without plain digits in the page', async () => {
@@ -273,7 +273,7 @@ describe('Lost & Found contact buttons (opt-in)', () => {
     expect(res.text).toMatch(/data-act="wa"/);
     expect(res.text).toMatch(new RegExp(Buffer.from('9876500000').toString('base64')));
     expect(res.text).not.toMatch(/9876500000/);
-    expect(res.text).toMatch(/\/t\/bagAA1234\/notify/); // message form still offered
+    expect(res.text).not.toMatch(/\/t\/bagAA1234\/notify/); // buttons only, no message form
   });
 
   it('accepts only the two contact-button choices at activation', () => {

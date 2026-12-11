@@ -36,8 +36,6 @@
     .scan-btn-wa{background:#16a34a}
     .contact-actions{margin-bottom:1.1rem}
     .contact-actions .scan-btn:first-child{margin-top:0}
-    .or-divider{display:flex;align-items:center;gap:.6rem;margin:1.1rem 0 .9rem;font-size:.78rem;color:var(--muted);text-align:center}
-    .or-divider::before,.or-divider::after{content:"";flex:1;height:1px;background:var(--line)}
     .scan-foot{text-align:center;font-size:.72rem;color:var(--muted);letter-spacing:.02em;margin-top:1.35rem}
     .hidden{display:none}
   </style>
@@ -72,31 +70,6 @@
           <a class="scan-btn scan-btn-outline" data-act="sms" href="#"><span class="material-symbols-outlined">sms</span>Send an SMS</a>
           <a class="scan-btn scan-btn-wa" data-act="wa" href="#" target="_blank" rel="noopener"><span class="material-symbols-outlined">chat</span>WhatsApp the owner</a>
         </div>
-        <% if (!notified) { %><p class="or-divider">or leave a message without sharing your number</p><% } %>
-      <% } %>
-
-      <% if (notified) { %>
-        <div class="success-state">
-          <span class="material-symbols-outlined">check_circle</span>
-          <h2>Message sent</h2>
-          <p>The owner has been notified. Thank you!</p>
-        </div>
-      <% } else { %>
-        <form method="POST" action="/t/<%= tag_id %>/notify">
-          <%- include('../layout/_csrf') %>
-          <input type="text" name="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true" />
-          <div class="form-group">
-            <label class="scan-label field">Message to the owner</label>
-            <textarea class="scan-input" name="message" rows="3" required maxlength="1000"
-              placeholder="e.g. I found this near ..."></textarea>
-          </div>
-          <div class="form-group">
-            <label class="scan-label field">How can they reach you? (optional)</label>
-            <input class="scan-input" name="reply" maxlength="120" placeholder="Phone or email" />
-          </div>
-          <button type="submit" class="scan-btn"><span class="material-symbols-outlined">send</span>Notify the owner</button>
-          <p class="privacy-note"><span class="material-symbols-outlined">lock</span><%= showContact ? 'Your own number stays private when you leave a message.' : "The owner's number stays private." %></p>
-        </form>
       <% } %>
 
       <p class="scan-foot">Powered by SafeTag</p>
