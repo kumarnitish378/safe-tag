@@ -49,8 +49,6 @@
     .scan-btn-wa{background:#16a34a}
     .contact-actions .scan-btn:first-child{margin-top:0}
     .demo-hint{margin:.7rem 0 0;padding:.6rem .8rem;border-radius:12px;background:#f0f9ff;color:#075985;font-size:.82rem;text-align:center}
-    .or-divider{display:flex;align-items:center;gap:.6rem;margin:1.1rem 0 .9rem;font-size:.78rem;color:var(--muted);text-align:center}
-    .or-divider::before,.or-divider::after{content:"";flex:1;height:1px;background:var(--line)}
     .sample-tag{display:block;text-align:center;font-size:.8rem;color:var(--muted);margin-top:.9rem}
     .hidden{display:none}
     .flow-who{display:inline-block;margin-bottom:.6rem;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-d)}
@@ -111,7 +109,7 @@
       <div class="steps">
         <div class="step rv"><div class="n">1</div><h3>Activate</h3><p>The owner scans their new tag. On a Universal tag they pick Lost &amp; Found from the list of templates, then describe the bag, add their mobile number, an optional reward and a note for the finder, and choose whether to show Call, SMS and WhatsApp buttons.</p></div>
         <div class="step rv"><div class="n">2</div><h3>Someone finds it</h3><p>The finder scans the QR code or taps the NFC chip. They see the bag's description and the owner's note, with buttons to call, SMS or WhatsApp the owner.</p></div>
-        <div class="step rv"><div class="n">3</div><h3>The owner gets it back</h3><p>One tap opens the finder's phone dialer, SMS app or WhatsApp with the owner's number ready. A finder who would rather not call can leave a message instead, and it shows under Messages in the owner's dashboard.</p></div>
+        <div class="step rv"><div class="n">3</div><h3>The owner gets it back</h3><p>One tap opens the finder's phone dialer, SMS app or WhatsApp with the owner's number ready.</p></div>
       </div>
     </div>
   </section>
@@ -146,31 +144,11 @@
               <a class="scan-btn scan-btn-wa" href="#finder" data-demo="WhatsApp"><span class="material-symbols-outlined">chat</span>WhatsApp the owner</a>
               <p id="demoHint" class="demo-hint hidden"></p>
             </div>
-            <p class="or-divider">or leave a message without sharing your number</p>
-
-            <form id="notifyForm" onsubmit="document.getElementById('notifyForm').classList.add('hidden');document.getElementById('notifyDone').classList.remove('hidden');return false;">
-              <div class="form-group">
-                <label class="scan-label field" for="msg">Message to the owner</label>
-                <textarea class="scan-input" id="msg" rows="3" required maxlength="1000" placeholder="e.g. I found this near ..."></textarea>
-              </div>
-              <div class="form-group">
-                <label class="scan-label field" for="reply">How can they reach you? (optional)</label>
-                <input class="scan-input" id="reply" maxlength="120" placeholder="Phone or email" />
-              </div>
-              <button type="submit" class="scan-btn"><span class="material-symbols-outlined">send</span>Notify the owner</button>
-              <p class="privacy-note"><span class="material-symbols-outlined">lock</span>Your own number stays private when you leave a message.</p>
-            </form>
-
-            <div id="notifyDone" class="success-state hidden">
-              <span class="material-symbols-outlined">check_circle</span>
-              <h3>Message sent</h3>
-              <p>The owner has been notified. Thank you!</p>
-            </div>
 
             <p class="scan-foot">Powered by SafeTag</p>
           </div>
         </div>
-        <span class="sample-tag">Sample page with made-up details. The buttons dial no one and nothing you type here is sent.</span>
+        <span class="sample-tag">Sample page with made-up details. The buttons dial no one.</span>
       </div>
     </div>
   </section>
@@ -199,7 +177,7 @@
         <h2 style="margin-top:1rem">Private by design.</h2>
       </div>
       <div class="privacy-grid">
-        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">visibility_off</span></div><div><b>No number on the tag</b><p>The number is never printed on the bag. Call, SMS and WhatsApp buttons show only if the owner turns them on; otherwise the finder leaves a message.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">visibility_off</span></div><div><b>No number on the tag</b><p>The number is never printed on the bag. Call, SMS and WhatsApp buttons show only if the owner turns them on.</p></div></div>
         <div class="pitem"><div class="ic"><span class="material-symbols-outlined">checklist</span></div><div><b>The owner chooses what shows</b><p>The reward and the note are optional, and the owner can change the details anytime.</p></div></div>
         <div class="pitem"><div class="ic"><span class="material-symbols-outlined">smartphone</span></div><div><b>No app on either side</b><p>The tag opens a normal web page. The finder doesn't need an app or an account to help.</p></div></div>
         <div class="pitem"><div class="ic"><span class="material-symbols-outlined">medical_services</span></div><div><b>Built on SafeTag's emergency ID</b><p>The same platform runs SafeTag's medical tags. <a href="https://safe-tag.onrender.com/demo" target="_blank" rel="noopener" style="color:var(--teal-d);font-weight:700">See the live emergency demo</a>.</p></div></div>
