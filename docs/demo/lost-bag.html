@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Sample: a lost bag with a SafeTag | SafeTag</title>
-  <meta name="description" content="Sample SafeTag lost and found page. This is what a finder sees after scanning the SafeTag code on a lost bag. No app needed, and the owner's number stays private." />
+  <title>SafeTag on luggage: what happens when a bag is found | SafeTag</title>
+  <meta name="description" content="Sample SafeTag Lost &amp; Found page. See how a bag owner activates the tag, what a finder sees after scanning it, and how the owner gets the finder's message, with the owner's number kept private." />
   <meta name="robots" content="noindex, follow" />
-  <meta name="theme-color" content="#0284c7" />
+  <meta name="theme-color" content="#0D9488" />
   <link rel="canonical" href="https://www.sftg.in/demo/lost-bag.html" />
   <link rel="icon" type="image/png" href="../images/faviconIcon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,92 +15,215 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
   <link rel="stylesheet" href="../theme.css" />
   <style>
-    body{margin:0;background:var(--cream);font-family:'Inter',system-ui,sans-serif;color:var(--ink)}
-    .demo-bar{background:var(--navy);color:#fff;text-align:center;font-size:.82rem;padding:.6rem 1rem;line-height:1.5}
-    .demo-bar a{color:#5eead4;font-weight:700;text-decoration:none}
-    .scan-wrap{--acc:#0284c7;min-height:calc(100dvh - 40px);display:flex;align-items:center;justify-content:center;padding:1.75rem 1.15rem}
-    .scan-card{width:100%;max-width:28rem;background:var(--white);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
-    .scan-head{text-align:center;padding:2.25rem 1.5rem 1.75rem;color:#fff;background:linear-gradient(135deg,#38bdf8 0%,#0284c7 55%,#075985 130%)}
-    .scan-avatar{width:84px;height:84px;margin:0 auto 1rem;border-radius:9999px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);box-shadow:0 0 0 6px rgba(255,255,255,.12)}
-    .scan-card .material-symbols-outlined{color:inherit}
-    .scan-avatar .material-symbols-outlined{color:#fff;font-size:2.3rem}
-    .scan-name{font-family:'Sora',system-ui,sans-serif;font-weight:800;font-size:1.5rem;line-height:1.15;letter-spacing:-.02em;color:#fff;margin:0}
-    .scan-sub{margin:.4rem 0 0;font-size:.92rem;color:rgba(255,255,255,.9)}
-    .scan-body{padding:1.5rem}
-    .found-item{text-align:center;border:2px dashed rgba(2,132,199,.4);border-radius:14px;padding:1.1rem;margin-bottom:1rem}
+    /* Finder screen: mirrors views/types/lostfound.ejs, the page a real Lost & Found tag opens */
+    .scan-card{--acc:#0284c7;width:100%;max-width:26rem;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);overflow:hidden;text-align:left}
+    .scan-head{text-align:center;padding:2rem 1.5rem 1.6rem;color:#fff;background:linear-gradient(135deg,#38bdf8 0%,#0284c7 55%,#075985 130%)}
+    .scan-avatar{width:76px;height:76px;margin:0 auto .9rem;border-radius:999px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);box-shadow:0 0 0 6px rgba(255,255,255,.12)}
+    .scan-avatar .material-symbols-outlined{color:#fff;font-size:2.2rem}
+    .scan-name{font-family:'Sora',system-ui,sans-serif;font-weight:800;font-size:1.45rem;line-height:1.15;letter-spacing:-.02em;color:#fff;margin:0}
+    .scan-sub{margin:.35rem 0 0;font-size:.92rem;color:rgba(255,255,255,.9)}
+    .scan-body{padding:1.4rem}
+    .found-item{text-align:center;border:2px dashed rgba(2,132,199,.4);border-radius:14px;padding:1rem;margin-bottom:1rem}
     .scan-label{display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
     .found-item .scan-label{color:var(--acc)}
-    .item-name{font-family:'Sora',system-ui,sans-serif;font-size:1.2rem;font-weight:800;color:var(--ink);margin-top:.3rem}
-    .item-meta{font-size:.85rem;color:var(--muted);margin-top:.25rem}
-    .scan-note{font-size:.92rem;line-height:1.6;color:var(--muted);text-align:center;font-style:italic;margin:0 0 1.1rem}
-    .steps{list-style:none;margin:0 0 1.2rem;padding:0;counter-reset:s}
-    .steps li{counter-increment:s;position:relative;padding:.15rem 0 .65rem 2.1rem;font-size:.9rem;line-height:1.5;color:var(--ink)}
-    .steps li::before{content:counter(s);position:absolute;left:0;top:.05rem;width:1.5rem;height:1.5rem;border-radius:9999px;background:#e0f2fe;color:var(--acc);font-weight:800;font-size:.78rem;display:flex;align-items:center;justify-content:center}
-    .form-group{margin-bottom:.9rem}
+    .item-name{font-family:'Sora',system-ui,sans-serif;font-size:1.15rem;font-weight:800;color:var(--ink);margin-top:.3rem}
+    .reward-chip{display:inline-flex;align-items:center;gap:.35rem;margin-top:.6rem;padding:.3rem .8rem;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.8rem;font-weight:700}
+    .reward-chip .material-symbols-outlined{color:#92400e;font-size:1.05rem}
+    .scan-note{font-size:.92rem;line-height:1.6;color:var(--muted);text-align:center;font-style:italic;margin:0 0 1rem}
+    .form-group{margin-bottom:.85rem}
     .scan-label.field{margin-bottom:.4rem;letter-spacing:.04em}
-    .scan-input{width:100%;box-sizing:border-box;padding:.75rem .9rem;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-family:inherit;font-size:.95rem}
+    .scan-input{width:100%;box-sizing:border-box;padding:.7rem .9rem;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-family:inherit;font-size:.95rem}
     .scan-input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(2,132,199,.15)}
-    .scan-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:48px;margin-top:.5rem;padding:.85rem 1.2rem;border-radius:9999px;font-weight:700;font-size:1rem;color:#fff;background:var(--acc);border:none;cursor:pointer;font-family:inherit;transition:filter .15s,transform .15s}
-    .scan-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+    .scan-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:48px;margin-top:.4rem;padding:.8rem 1.2rem;border-radius:999px;font-weight:700;font-size:1rem;color:#fff;background:var(--acc);border:none;cursor:pointer;font-family:inherit}
     .scan-btn .material-symbols-outlined{color:#fff;font-size:1.3rem}
     .privacy-note{display:flex;align-items:center;justify-content:center;gap:.35rem;margin:.8rem 0 0;font-size:.78rem;color:var(--muted)}
     .privacy-note .material-symbols-outlined{font-size:1rem}
-    .success-state{text-align:center;padding:1.5rem 0}
+    .success-state{text-align:center;padding:1.2rem 0}
     .success-state .material-symbols-outlined{font-size:3rem;color:#22c55e}
-    .success-state h2{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:1.2rem;color:var(--navy);margin:.5rem 0 0}
+    .success-state h3{font-size:1.2rem;margin:.5rem 0 0}
     .success-state p{color:var(--muted);font-size:.9rem;margin:.35rem 0 0}
-    .scan-foot{text-align:center;font-size:.72rem;color:var(--muted);letter-spacing:.02em;margin:1.35rem 0 0}
+    .scan-foot{text-align:center;font-size:.72rem;color:var(--muted);margin:1.2rem 0 0}
+    .sample-tag{display:block;text-align:center;font-size:.8rem;color:var(--muted);margin-top:.9rem}
     .hidden{display:none}
+    .flow-who{display:inline-block;margin-bottom:.6rem;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-d)}
+    .fcard .ic{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#e6fbf7;margin-bottom:1rem}
+    .fcard .ic .material-symbols-outlined{color:var(--teal-d)}
   </style>
 </head>
 <body>
-  <div class="demo-bar">Sample page: this is what a finder sees after scanning the SafeTag on a lost bag. <a href="https://www.sftg.in/">Back to SafeTag</a></div>
 
-  <main class="scan-wrap">
-    <div class="scan-card">
-      <div class="scan-head">
-        <div class="scan-avatar"><span class="material-symbols-outlined">luggage</span></div>
-        <h1 class="scan-name">You found a lost bag</h1>
-        <p class="scan-sub">Help get it back to its owner</p>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="../index.html" aria-label="SafeTag home">
+        <img src="../images/websiteLogo.png" alt="SafeTag" style="height:34px;width:auto;object-fit:contain" onerror="this.style.display='none'" />
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../index.html#how">How it works</a>
+        <a href="../index.html#uses">Who it's for</a>
+        <a href="../blog/index.html">Blog</a>
+        <a href="../index.html#faq">FAQ</a>
+      </nav>
+      <a class="btn" href="https://safe-tag.onrender.com/store" target="_blank" rel="noopener">Get your SafeTag</a>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-head rv in">
+        <span class="eyebrow"><span class="material-symbols-outlined">luggage</span>Sample: SafeTag Lost &amp; Found on luggage</span>
+        <h1 style="margin-top:1rem">Lost bag?<br><span class="hl">One scan sends it home.</span></h1>
       </div>
-
-      <div class="scan-body">
-        <div class="found-item">
-          <div class="scan-label">Lost item</div>
-          <div class="item-name">Grey cabin trolley bag</div>
-          <div class="item-meta">55 cm, hard shell, with a red ribbon on the handle</div>
+      <div class="hero-media rv in">
+        <img src="../images/usecase-traveler.jpg" alt="A traveller with a backpack" width="720" height="480" fetchpriority="high" />
+      </div>
+      <div class="hero-body rv in">
+        <p class="lead">A SafeTag on a bag works like every SafeTag. Anyone who finds the bag scans the QR code or taps the NFC chip with any phone, and can message the owner straight away. <strong>No app, and the owner's number is never shown.</strong></p>
+        <div class="hero-cta">
+          <a class="btn" href="#finder">See what a finder sees →</a>
+          <a class="btn-ghost" href="#how">How it works</a>
         </div>
-        <p class="scan-note">"Thank you for scanning. Please send me a message and I will arrange to collect it."</p>
-
-        <span class="scan-label" style="margin-bottom:.6rem">How to return it</span>
-        <ol class="steps">
-          <li>Send the owner a message below. Their phone number stays private.</li>
-          <li>The owner gets your message right away and replies to arrange pickup or courier.</li>
-          <li>Can't wait? Hand the bag to the help desk at the airport, station or police post, and say where in your message.</li>
-        </ol>
-
-        <form id="notify" onsubmit="event.preventDefault();document.getElementById('notify').classList.add('hidden');document.getElementById('sent').classList.remove('hidden');">
-          <div class="form-group">
-            <label class="scan-label field" for="msg">Message to the owner</label>
-            <textarea class="scan-input" id="msg" rows="3" required maxlength="1000" placeholder="e.g. I found your bag near platform 4 at New Delhi station"></textarea>
-          </div>
-          <div class="form-group">
-            <label class="scan-label field" for="reply">How can they reach you? (optional)</label>
-            <input class="scan-input" id="reply" maxlength="120" placeholder="Phone or email" />
-          </div>
-          <button type="submit" class="scan-btn"><span class="material-symbols-outlined">send</span>Notify the owner</button>
-          <p class="privacy-note"><span class="material-symbols-outlined">lock</span>The owner's number stays private.</p>
-        </form>
-
-        <div id="sent" class="success-state hidden">
-          <span class="material-symbols-outlined">check_circle</span>
-          <h2>Message sent</h2>
-          <p>On a real tag, the owner is notified now. This is a sample page, so nothing was sent.</p>
+        <div class="hero-trust">
+          <span><span class="material-symbols-outlined">check_circle</span>No app needed</span>
+          <span><span class="material-symbols-outlined">smartphone</span>Works on any phone</span>
+          <span><span class="material-symbols-outlined">lock</span>Owner's number stays private</span>
         </div>
-
-        <p class="scan-foot">Powered by SafeTag · No app needed</p>
       </div>
     </div>
-  </main>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="section" id="how">
+    <div class="wrap center">
+      <span class="eyebrow">Simple by design</span>
+      <h2 style="margin-top:1rem">From lost to found, in three steps.</h2>
+      <p class="lead">The owner sets it up once. After that, the tag does the work.</p>
+    </div>
+    <div class="wrap">
+      <div class="steps">
+        <div class="step rv"><div class="n">1</div><h3>Activate</h3><p>The owner scans their new tag. It opens the tag's setup page in the browser, where they describe the bag, add their mobile number (kept private), an optional reward and a note for the finder, then activate.</p></div>
+        <div class="step rv"><div class="n">2</div><h3>Someone finds it</h3><p>The finder scans the QR code or taps the NFC chip. They see the bag's description and the owner's note, and send the owner a message with a way to reach them.</p></div>
+        <div class="step rv"><div class="n">3</div><h3>The owner gets it back</h3><p>The finder's message appears under Messages in the owner's SafeTag dashboard. The owner contacts the finder using the details they left.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WHAT A FINDER SEES -->
+  <section class="section preview" id="finder">
+    <div class="wrap preview-grid">
+      <div class="rv">
+        <span class="eyebrow">What a finder sees</span>
+        <h2 style="margin-top:1rem">Clear, quick, and private.</h2>
+        <p class="lead" style="margin-top:1rem">This is the page a SafeTag Lost &amp; Found tag opens when it is scanned. The finder sees only what the owner chose to share. Their message goes to the owner's SafeTag dashboard, so the owner's number is never on screen.</p>
+        <p class="lead" style="margin-top:1rem">Try it: type a message and press Notify the owner.</p>
+      </div>
+      <div class="rv">
+        <div class="scan-card">
+          <div class="scan-head">
+            <div class="scan-avatar"><span class="material-symbols-outlined">travel_explore</span></div>
+            <h3 class="scan-name">You found it!</h3>
+            <p class="scan-sub">Help return this to its owner</p>
+          </div>
+          <div class="scan-body">
+            <div class="found-item">
+              <span class="scan-label">Lost item</span>
+              <div class="item-name">Grey cabin trolley, red ribbon on the handle</div>
+              <div><span class="reward-chip"><span class="material-symbols-outlined">redeem</span>Reward: ₹500</span></div>
+            </div>
+            <p class="scan-note">"Thank you for helping! My clothes and work papers are inside."</p>
+
+            <form id="notifyForm" onsubmit="document.getElementById('notifyForm').classList.add('hidden');document.getElementById('notifyDone').classList.remove('hidden');return false;">
+              <div class="form-group">
+                <label class="scan-label field" for="msg">Message to the owner</label>
+                <textarea class="scan-input" id="msg" rows="3" required maxlength="1000" placeholder="e.g. I found this near ..."></textarea>
+              </div>
+              <div class="form-group">
+                <label class="scan-label field" for="reply">How can they reach you? (optional)</label>
+                <input class="scan-input" id="reply" maxlength="120" placeholder="Phone or email" />
+              </div>
+              <button type="submit" class="scan-btn"><span class="material-symbols-outlined">send</span>Notify the owner</button>
+              <p class="privacy-note"><span class="material-symbols-outlined">lock</span>The owner's number stays private.</p>
+            </form>
+
+            <div id="notifyDone" class="success-state hidden">
+              <span class="material-symbols-outlined">check_circle</span>
+              <h3>Message sent</h3>
+              <p>The owner has been notified. Thank you!</p>
+            </div>
+
+            <p class="scan-foot">Powered by SafeTag</p>
+          </div>
+        </div>
+        <span class="sample-tag">Sample page with made-up details. Nothing you type here is sent.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOR LUGGAGE BRANDS -->
+  <section class="section">
+    <div class="wrap center">
+      <span class="eyebrow">For luggage brands</span>
+      <h2 style="margin-top:1rem">Ship every bag with a SafeTag.</h2>
+      <p class="lead">Your customers get a lost and found service from the day they buy. You print a code.</p>
+    </div>
+    <div class="wrap">
+      <div class="feat">
+        <div class="fcard rv"><div class="ic"><span class="material-symbols-outlined">qr_code_2</span></div><span class="flow-who">Brand</span><h3>Order a batch of codes</h3><p>In the SafeTag manufacturer portal, choose the tag type and how many codes you need. Each batch gives you a file with every tag's link and QR code.</p></div>
+        <div class="fcard rv"><div class="ic"><span class="material-symbols-outlined">sell</span></div><span class="flow-who">Brand</span><h3>Print it on the bag</h3><p>Put the QR code on a luggage tag, a label or a card inside the bag. Each code stays inactive until the buyer sets it up.</p></div>
+        <div class="fcard rv"><div class="ic"><span class="material-symbols-outlined">how_to_reg</span></div><span class="flow-who">Customer</span><h3>The buyer activates it</h3><p>The buyer scans the tag and fills in their details in a couple of minutes. With a Universal tag they can pick another use instead, such as a medical emergency profile.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRIVACY -->
+  <section class="section privacy">
+    <div class="wrap">
+      <div class="center">
+        <span class="eyebrow">Your data, your rules</span>
+        <h2 style="margin-top:1rem">Private by design.</h2>
+      </div>
+      <div class="privacy-grid">
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">visibility_off</span></div><div><b>No number on screen</b><p>The finder never sees the owner's mobile number. Messages go to the owner's SafeTag dashboard.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">checklist</span></div><div><b>The owner chooses what shows</b><p>The reward and the note are optional, and the owner can change the details anytime.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">smartphone</span></div><div><b>No app on either side</b><p>The tag opens a normal web page. The finder doesn't need an app or an account to help.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">medical_services</span></div><div><b>Built on SafeTag's emergency ID</b><p>The same platform runs SafeTag's medical tags. <a href="https://safe-tag.onrender.com/demo" target="_blank" rel="noopener" style="color:var(--teal-d);font-weight:700">See the live emergency demo</a>.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="section cta">
+    <div class="wrap">
+      <h2 class="rv">Give every bag a way home.</h2>
+      <p class="rv">Put SafeTag on your luggage, or get a tag for your own bag today.</p>
+      <a class="btn btn-light rv" href="https://safe-tag.onrender.com/store" target="_blank" rel="noopener">Get your SafeTag →</a>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <div class="fgrid">
+        <div>
+          <div class="fbrand"><span class="material-symbols-outlined" style="color:#14b8a6">sell</span> SafeTag</div>
+          <p style="max-width:22rem;margin-top:.6rem;color:#8ba3bd;font-size:.9rem">India's QR + NFC emergency identity tag. When you can't speak, your tag will.</p>
+        </div>
+        <div class="fcol"><h4>Product</h4><a href="https://safe-tag.onrender.com/store" target="_blank" rel="noopener">Shop tags</a><a href="../index.html#how">How it works</a><a href="../index.html#faq">FAQ</a></div>
+        <div class="fcol"><h4>Read</h4><a href="../blog/index.html">Blog</a><a href="../index.html#story">Our mission</a><a href="../index.html#uses">Who it's for</a></div>
+      </div>
+      <div class="fbottom"><span>© <span id="yr"></span> SafeTag</span><span>sftg.in</span></div>
+    </div>
+  </footer>
+
+  <script>
+    (function(){
+      var els = document.querySelectorAll('.rv');
+      if(!('IntersectionObserver' in window)){els.forEach(function(e){e.classList.add('in')});return;}
+      var io = new IntersectionObserver(function(entries){
+        entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
+      }, {threshold:.12, rootMargin:'0px 0px -40px 0px'});
+      els.forEach(function(e){io.observe(e)});
+    })();
+    document.getElementById('yr').textContent = new Date().getFullYear();
+  </script>
 </body>
 </html>
