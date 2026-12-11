@@ -57,10 +57,10 @@
       <% if (p.note) { %><p class="scan-note">"<%= p.note %>"</p><% } %>
 
       <%
-        // Contact buttons only when the owner opted in at activation. The number is
+        // Call / SMS / WhatsApp buttons on every Lost & Found tag. The number is
         // base64-encoded so it never appears as plain digits or tel: links in the
         // page source (same approach as the emergency page); JS builds the links.
-        var showContact = !!p.contact && p.showContact === LOSTFOUND_CONTACT_ON;
+        var showContact = !!p.contact;
       %>
       <% if (showContact) { %>
         <div class="contact-actions" id="lfActions"
