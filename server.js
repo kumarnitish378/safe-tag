@@ -1874,7 +1874,7 @@ app.post('/manufacturer/batch/:id/pay-verify', requireManufacturer, async (req, 
 
     if (!DUMMY_PAYMENT && !verifyRazorpaySignature(
       req.body.razorpay_order_id, req.body.razorpay_payment_id, req.body.razorpay_signature)) {
-      req.flash('error', 'Payment verification failed. Contact support@safe-tag.in.');
+      req.flash('error', 'Payment verification failed. Contact contact@sftg.in.');
       return res.redirect(`/manufacturer/batch/${id}/pay`);
     }
 
@@ -1888,7 +1888,7 @@ app.post('/manufacturer/batch/:id/pay-verify', requireManufacturer, async (req, 
     return res.redirect(`/manufacturer/batch/${id}`);
   } catch (e) {
     console.error(e);
-    req.flash('error', 'Error generating tags. Contact support@safe-tag.in.');
+    req.flash('error', 'Error generating tags. Contact contact@sftg.in.');
     res.redirect(`/manufacturer/batch/${id}`);
   }
 });
@@ -2484,7 +2484,7 @@ async function createStoreOrder({ userId, userEmail, product, quantity, paymentM
           `Expected delivery: 5–7 business days.`,
           ``,
           `Activate your tag at: ${BASE_URL}`,
-          `Support: support@safe-tag.in`,
+          `Support: contact@sftg.in`,
           ``,
           `— SafeTag Team`,
         ].join('\n'),
