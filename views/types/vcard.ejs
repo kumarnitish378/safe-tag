@@ -1,10 +1,9 @@
 <%- include('../layout/_head', { hideFooter: true }) %>
 
 <style>
-  .st-wrap{--acc:#4f46e5;min-height:calc(100dvh - 66px);display:flex;align-items:center;justify-content:center;padding:1.5rem;background:var(--cream)}
+  .st-wrap{--acc:#0D9488;min-height:calc(100dvh - 66px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem;background:var(--cream)}
   .st-card{width:100%;max-width:28rem;background:var(--white);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line)}
-  .st-head{position:relative;text-align:center;color:#fff;padding:2.25rem 1.5rem 1.75rem;background:var(--acc);
-    background-image:linear-gradient(150deg,color-mix(in srgb,var(--acc) 84%,#0a2342) 0%,color-mix(in srgb,var(--acc) 48%,#0a2342) 130%)}
+  .st-head{position:relative;text-align:center;color:#fff;padding:2.25rem 1.5rem 1.75rem;background:linear-gradient(135deg,#0D9488 0%,#0f766e 55%,#0A2342 130%)}
   .st-avatar{width:86px;height:86px;margin:0 auto;border-radius:999px;display:flex;align-items:center;justify-content:center;
     font-family:'Sora',sans-serif;font-weight:800;font-size:2.2rem;letter-spacing:.01em;color:#fff;
     background:rgba(255,255,255,.2);box-shadow:0 0 0 6px rgba(255,255,255,.12)}
@@ -24,14 +23,14 @@
   .st-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;width:100%;padding:.85rem 1.2rem;border-radius:999px;
     font-family:inherit;font-weight:700;font-size:1rem;border:none;cursor:pointer;transition:.15s;min-height:44px}
   .st-btn .material-symbols-outlined{font-size:1.2rem;color:currentColor}
-  .st-btn-acc{background:var(--acc);color:#fff}
-  .st-btn-acc:hover{filter:brightness(1.08);transform:translateY(-1px)}
-  .st-btn-out{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
-  .st-btn-out:hover{border-color:var(--acc);color:var(--acc)}
+  .st-btn-acc{background:var(--acc);color:#fff;box-shadow:0 12px 26px rgba(13,148,136,.32)}
+  .st-btn-acc:hover{background:#0f766e;transform:translateY(-1px)}
+  .st-btn-out{background:transparent;color:var(--navy);border:1.5px solid var(--line)}
+  .st-btn-out:hover{border-color:var(--teal);color:var(--teal-d)}
   .st-foot{text-align:center;font-size:.72rem;color:var(--muted);margin-top:1.25rem;letter-spacing:.02em}
 </style>
 
-<div class="st-wrap" style="--acc:#4f46e5;">
+<div class="st-wrap" style="--acc:#0D9488;">
   <div class="st-card reveal">
     <div class="st-head">
       <div class="st-avatar"><%= (p.name||'?').trim().charAt(0).toUpperCase() %></div>

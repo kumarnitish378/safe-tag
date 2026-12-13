@@ -16,14 +16,14 @@
   <link rel="stylesheet" href="../theme.css" />
   <style>
     /* Finder screen: mirrors views/types/lostfound.ejs, the page a real Lost & Found tag opens */
-    .scan-card{--acc:#0284c7;width:100%;max-width:26rem;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);overflow:hidden;text-align:left}
-    .scan-head{text-align:center;padding:2rem 1.5rem 1.6rem;color:#fff;background:linear-gradient(135deg,#38bdf8 0%,#0284c7 55%,#075985 130%)}
+    .scan-card{--acc:#0D9488;width:100%;max-width:26rem;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);overflow:hidden;text-align:left}
+    .scan-head{text-align:center;padding:2rem 1.5rem 1.6rem;color:#fff;background:linear-gradient(135deg,#0D9488 0%,#0f766e 55%,#0A2342 130%)}
     .scan-avatar{width:76px;height:76px;margin:0 auto .9rem;border-radius:999px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);box-shadow:0 0 0 6px rgba(255,255,255,.12)}
     .scan-avatar .material-symbols-outlined{color:#fff;font-size:2.2rem}
     .scan-name{font-family:'Sora',system-ui,sans-serif;font-weight:800;font-size:1.45rem;line-height:1.15;letter-spacing:-.02em;color:#fff;margin:0}
     .scan-sub{margin:.35rem 0 0;font-size:.92rem;color:rgba(255,255,255,.9)}
     .scan-body{padding:1.4rem}
-    .found-item{text-align:center;border:2px dashed rgba(2,132,199,.4);border-radius:14px;padding:1rem;margin-bottom:1rem}
+    .found-item{text-align:center;border:2px dashed rgba(13,148,136,.4);border-radius:14px;padding:1rem;background:#f4faf9;margin-bottom:1rem}
     .scan-label{display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
     .found-item .scan-label{color:var(--acc)}
     .item-name{font-family:'Sora',system-ui,sans-serif;font-size:1.15rem;font-weight:800;color:var(--ink);margin-top:.3rem}
@@ -33,8 +33,8 @@
     .form-group{margin-bottom:.85rem}
     .scan-label.field{margin-bottom:.4rem;letter-spacing:.04em}
     .scan-input{width:100%;box-sizing:border-box;padding:.7rem .9rem;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-family:inherit;font-size:.95rem}
-    .scan-input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(2,132,199,.15)}
-    .scan-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:48px;margin-top:.4rem;padding:.8rem 1.2rem;border-radius:999px;font-weight:700;font-size:1rem;color:#fff;background:var(--acc);border:none;cursor:pointer;font-family:inherit}
+    .scan-input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(13,148,136,.15)}
+    .scan-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:48px;margin-top:.4rem;padding:.8rem 1.2rem;border-radius:999px;font-weight:700;font-size:1rem;color:#fff;background:var(--acc);box-shadow:0 12px 26px rgba(13,148,136,.32);border:none;cursor:pointer;font-family:inherit}
     .scan-btn .material-symbols-outlined{color:#fff;font-size:1.3rem}
     .privacy-note{display:flex;align-items:center;justify-content:center;gap:.35rem;margin:.8rem 0 0;font-size:.78rem;color:var(--muted)}
     .privacy-note .material-symbols-outlined{font-size:1rem}
@@ -44,11 +44,11 @@
     .success-state p{color:var(--muted);font-size:.9rem;margin:.35rem 0 0}
     .scan-foot{text-align:center;font-size:.72rem;color:var(--muted);margin:1.2rem 0 0}
     .scan-btn{text-decoration:none}
-    .scan-btn-outline{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+    .scan-btn-outline{background:#fff;color:var(--navy);box-shadow:none;border:1.5px solid var(--line)}
     .scan-btn-outline .material-symbols-outlined{color:var(--acc)}
-    .scan-btn-wa{background:#16a34a}
+    .scan-btn-wa{background:#16a34a;box-shadow:none}
     .contact-actions .scan-btn:first-child{margin-top:0}
-    .demo-hint{margin:.7rem 0 0;padding:.6rem .8rem;border-radius:12px;background:#f0f9ff;color:#075985;font-size:.82rem;text-align:center}
+    .demo-hint{margin:.7rem 0 0;padding:.6rem .8rem;border-radius:12px;background:#e6fbf7;color:#0f766e;font-size:.82rem;text-align:center}
     .sample-tag{display:block;text-align:center;font-size:.8rem;color:var(--muted);margin-top:.9rem}
     .hidden{display:none}
     .flow-who{display:inline-block;margin-bottom:.6rem;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-d)}
