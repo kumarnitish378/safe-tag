@@ -616,7 +616,7 @@ app.get('/t/:code([a-zA-Z0-9]{8,9})', async (req, res) => {
 // -----------------------------------------------------------------------------
 const CONTACT_CODE = '/api/contact/:code([a-zA-Z0-9]{4,12})';
 
-// Built-in picture code (only used until Turnstile keys are set). The token is
+// Picture code (always needed; Turnstile is added on top when its keys are set). The token is
 // tied to a short-lived cookie, so a token copied to another client fails.
 const HC_COOKIE = 'st_hc';
 function hcCookie(req) {
@@ -625,7 +625,6 @@ function hcCookie(req) {
 }
 app.get(CONTACT_CODE + '/challenge', challengeLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  if (humanCheck.mode() !== 'builtin') return res.status(404).json({ ok: false });
   const code = req.params.code;
   try {
     let length = 4; // medical pages: shorter code so a helper gets through fast

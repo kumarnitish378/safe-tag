@@ -9,10 +9,13 @@
   Elements with data-hc-show="<field>" get the number as text after the check.
   Other code can call window.SafeTagContact.get(function (contacts) { ... }).
 
+  Nothing is remembered: every tap needs a new check (picture code, plus
+  Cloudflare when its keys are set). The page buttons never get the number.
+
   The owner's number is NOT in this page. The server returns it only after the
-  check passes (POST /api/contact/:code). Mode comes from res.locals.humanCheck:
-  Cloudflare Turnstile when its keys are set, else a built-in picture code
-  (distorted digits drawn by the server, see lib/humanCheck.js).
+  check passes (POST /api/contact/:code). The finder always types a picture
+  code (distorted digits drawn by the server, see lib/humanCheck.js). When
+  res.locals.humanCheck.mode is 'turnstile', Cloudflare Turnstile is needed too.
 %>
 <style>
   .hc-overlay{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:1rem;background:rgba(10,35,66,.55)}
@@ -40,6 +43,8 @@
   .hc-new{flex:0 0 auto;width:2.6rem;height:2.6rem;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f766e;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
   .hc-new:hover{background:#f0fdfa}
   .hc-q input{letter-spacing:.3em}
+  .hc-ts{margin-top:.6rem}
+  .hc-go{margin-top:.6rem}
   .hc-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 </style>
 
@@ -60,10 +65,11 @@
   var CODE = <%- safeJson(String(gateCode || '')) %>;
   var CFG  = <%- safeJson(humanCheck || { mode: 'builtin' }) %>;
   var API  = '/api/contact/' + encodeURIComponent(CODE);
-  var contacts = null;      // filled after a passed check
+  var contacts = null;      // set for one passed check only, then cleared
   var waiting = [];         // callbacks waiting for contacts
   var pendingEl = null;     // button the finder tapped
-  var tsWidget = null, tsLoading = false, challenge = null;
+  var tsWidget = null, tsLoading = false, challenge = null, tsToken = null;
+  var BOTH = CFG.mode === 'turnstile' && !!CFG.siteKey; // picture code + Cloudflare
 
   var ov = document.getElementById('hcOverlay');
   var body = document.getElementById('hcBody');
@@ -75,7 +81,7 @@
   function setMsg(t, ok) { msg.textContent = t || ''; msg.className = 'hc-msg' + (ok ? ' ok' : ''); }
   function close() {
     ov.classList.remove('open');
-    if (!contacts) { waiting = []; pendingEl = null; }
+    contacts = null; waiting = []; pendingEl = null;
   }
   document.getElementById('hcClose').addEventListener('click', close);
   ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
@@ -91,12 +97,8 @@
     return c[act];
   }
 
+  // Page buttons keep href="#"; only the "Thank you" button gets the link.
   function applyLinks() {
-    var els = document.querySelectorAll('[data-hc-act]');
-    for (var i = 0; i < els.length; i++) {
-      var h = hrefFor(els[i]);
-      if (h) { els[i].setAttribute('href', h); els[i].setAttribute('data-hc-ready', '1'); }
-    }
     var shows = document.querySelectorAll('[data-hc-show]');
     for (var j = 0; j < shows.length; j++) {
       var c = contacts[shows[j].getAttribute('data-hc-show')];
@@ -142,7 +144,9 @@
         applyLinks();
         var cbs = waiting; waiting = [];
         showVerified();
-        cbs.forEach(function (cb) { try { cb(contacts); } catch (e) {} });
+        var got = contacts;
+        cbs.forEach(function (cb) { try { cb(got); } catch (e) {} });
+        contacts = null; // one check = one use; the next tap asks again
         return;
       }
       setMsg(res.j.message || 'The check did not pass. Please try again.');
@@ -154,24 +158,30 @@
   }
 
   function restartCheck() {
-    if (CFG.mode === 'turnstile') { if (window.turnstile && tsWidget !== null) window.turnstile.reset(tsWidget); }
-    else loadChallenge();
+    if (BOTH && window.turnstile && tsWidget !== null) { tsToken = null; window.turnstile.reset(tsWidget); }
+    loadChallenge();
   }
 
   // ---- Cloudflare Turnstile -------------------------------------------------
+  // Shown under the picture code; its token is sent together with the answer.
   function renderTurnstile() {
-    body.innerHTML = '<div class="hc-widget" id="hcTs"></div>';
-    tsWidget = window.turnstile.render('#hcTs', {
+    var box = document.getElementById('hcTs');
+    if (!box) return;
+    box.innerHTML = '';
+    tsToken = null;
+    if (tsWidget !== null) { try { window.turnstile.remove(tsWidget); } catch (e) {} }
+    tsWidget = window.turnstile.render(box, {
       sitekey: CFG.siteKey,
       action: 'contact',
-      callback: function (token) { submit({ turnstileToken: token }); },
-      'error-callback': function () { setMsg('The check could not load. Please try again.'); },
-      'expired-callback': function () { window.turnstile.reset(tsWidget); }
+      callback: function (token) { tsToken = token; },
+      'error-callback': function () { tsToken = null; setMsg('The check could not load. Please try again.'); },
+      'expired-callback': function () { tsToken = null; window.turnstile.reset(tsWidget); }
     });
   }
   function startTurnstile() {
     if (window.turnstile) return renderTurnstile();
-    body.innerHTML = '<div class="hc-widget">Loading check...</div>';
+    var box = document.getElementById('hcTs');
+    if (box) box.textContent = 'Loading check...';
     if (tsLoading) return;
     tsLoading = true;
     window.hcTsReady = function () { renderTurnstile(); };
@@ -186,24 +196,25 @@
   // The answer is only in the picture; every answer (right or wrong) uses the
   // code up, so a wrong answer loads a new picture.
   function loadChallenge() {
-    body.innerHTML = '<div class="hc-widget">Loading check...</div>';
+    var area = document.getElementById('hcPicArea') || body;
+    area.innerHTML = '<div class="hc-widget">Loading check...</div>';
     fetch(API + '/challenge', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
       .then(function (res) {
         var j = res.j || {};
         if (!j.ok || !/^data:image\/svg\+xml;base64,[A-Za-z0-9+\/=]+$/.test(j.image || '')) {
-          body.innerHTML = ''; setMsg(j.message || 'The check could not load. Please try again.'); return;
+          area.innerHTML = ''; setMsg(j.message || 'The check could not load. Please try again.'); return;
         }
         challenge = j;
         var n = j.length === 4 ? 4 : 5;
-        body.innerHTML =
+        area.innerHTML =
           '<form class="hc-q" id="hcForm" autocomplete="off">' +
             '<label for="hcAns">Type the ' + n + ' numbers you see</label>' +
             '<div class="hc-pic"><img id="hcImg" alt="Picture of ' + n + ' numbers to type">' +
               '<button type="button" class="hc-new" id="hcNew" aria-label="Show a new picture" title="New picture">' +
                 '<span class="material-symbols-outlined">refresh</span></button></div>' +
             '<input id="hcAns" name="answer" inputmode="numeric" pattern="[0-9]*" maxlength="' + n + '" required>' +
-            '<button class="hc-btn" type="submit"><span class="material-symbols-outlined">verified_user</span>Verify</button>' +
+            (BOTH ? '' : '<button class="hc-btn" type="submit"><span class="material-symbols-outlined">verified_user</span>Verify</button>') +
           '</form>';
         document.getElementById('hcImg').src = j.image;
         var input = document.getElementById('hcAns');
@@ -211,12 +222,24 @@
         document.getElementById('hcNew').addEventListener('click', function () { setMsg(''); loadChallenge(); });
         document.getElementById('hcForm').addEventListener('submit', function (e) {
           e.preventDefault();
-          var v = input.value.replace(/\D/g, '');
-          if (v.length !== n) { setMsg('Please type all ' + n + ' numbers.'); return; }
-          submit({ challengeToken: challenge.token, answer: v });
+          sendAnswer();
         });
       })
-      .catch(function () { body.innerHTML = ''; setMsg('The check could not load. Please try again.'); });
+      .catch(function () { area.innerHTML = ''; setMsg('The check could not load. Please try again.'); });
+  }
+
+  function sendAnswer() {
+    var input = document.getElementById('hcAns');
+    if (!challenge || !input) return;
+    var n = challenge.length === 4 ? 4 : 5;
+    var v = input.value.replace(/\D/g, '');
+    if (v.length !== n) { setMsg('Please type all ' + n + ' numbers.'); return; }
+    var proof = { challengeToken: challenge.token, answer: v };
+    if (BOTH) {
+      if (!tsToken) { setMsg('Please also complete the Cloudflare check below the picture.'); return; }
+      proof.turnstileToken = tsToken;
+    }
+    submit(proof);
   }
 
   function openCheck() {
@@ -225,13 +248,20 @@
     sub.textContent = 'Please confirm you are not a robot. This keeps the owner\'s number safe from automated scraping.';
     setMsg('');
     ov.classList.add('open');
-    if (CFG.mode === 'turnstile' && CFG.siteKey) startTurnstile(); else loadChallenge();
+    if (BOTH) {
+      body.innerHTML = '<div id="hcPicArea"></div><div class="hc-widget hc-ts" id="hcTs"></div>' +
+        '<button type="button" class="hc-btn hc-go" id="hcGo"><span class="material-symbols-outlined">verified_user</span>Verify</button>';
+      document.getElementById('hcGo').addEventListener('click', sendAnswer);
+      loadChallenge();
+      startTurnstile();
+    } else {
+      loadChallenge();
+    }
   }
 
   // Public helper for buttons that need the numbers in code (location share, vCard save).
   window.SafeTagContact = {
     get: function (cb) {
-      if (contacts) return cb(contacts);
       waiting.push(cb);
       if (!ov.classList.contains('open')) openCheck();
     }
@@ -240,7 +270,6 @@
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-hc-act]') : null;
     if (!el || ov.contains(el)) return;
-    if (el.getAttribute('data-hc-ready') === '1') return; // already verified: open the app
     e.preventDefault();
     pendingEl = el;
     openCheck();

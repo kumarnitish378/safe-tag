@@ -204,3 +204,55 @@ describe('humanCheck unit', () => {
     expect(humanCheck.clientConfig()).toEqual({ mode: 'builtin' });
   });
 });
+
+describe('With Cloudflare keys set: picture code AND Cloudflare are both needed', () => {
+  const realFetch = global.fetch;
+  let cfSays;
+  beforeEach(() => {
+    humanCheck._setTurnstileForTests('site-key-test', 'secret-test');
+    cfSays = true;
+    global.fetch = jest.fn(async () => ({ json: async () => ({ success: cfSays }) }));
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+  });
+  afterEach(() => {
+    humanCheck._setTurnstileForTests('', '');
+    global.fetch = realFetch;
+  });
+
+  it('still gives a picture, and the page asks for both', async () => {
+    const r = await request(app).get('/api/contact/carAA1234/challenge');
+    expect(r.status).toBe(200);
+    expect(r.body.length).toBe(5);
+    expect(humanCheck.clientConfig()).toEqual({ mode: 'turnstile', siteKey: 'site-key-test' });
+  });
+
+  it('passes with the right picture code and a good Cloudflare token', async () => {
+    const res = await reveal('carAA1234', { turnstileToken: 'cf-ok' });
+    expect(res.status).toBe(200);
+    expect(res.body.contacts.contact.call).toBe(`tel:+91${NUM}`);
+  });
+
+  it('refuses Cloudflare alone, with no picture code', async () => {
+    const res = await request(app).post('/api/contact/carAA1234').send({ turnstileToken: 'cf-ok' });
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).not.toContain(NUM);
+  });
+
+  it('refuses the right picture code without a Cloudflare token', async () => {
+    const res = await reveal('carAA1234');
+    expect(res.status).toBe(403);
+  });
+
+  it('refuses the right picture code when Cloudflare says no', async () => {
+    cfSays = false;
+    const res = await reveal('carAA1234', { turnstileToken: 'cf-bad' });
+    expect(res.status).toBe(403);
+  });
+
+  it('does not ask Cloudflare when the picture code is wrong', async () => {
+    const { agent, proof } = await solve('carAA1234');
+    const res = await agent.post('/api/contact/carAA1234').send({ ...proof, answer: '00000', turnstileToken: 'cf-ok' });
+    expect(res.status).toBe(403);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});
