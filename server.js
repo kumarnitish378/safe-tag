@@ -227,17 +227,20 @@ const alertLimiter = process.env.NODE_ENV === 'test'
       message: { ok: false, message: 'Too many alerts. Please wait a few minutes.' },
     });
 
-// Limiter for the finder-page contact reveal (robot check + number). Per IP;
+// Limiters for the finder-page contact reveal (robot check + number). Per IP;
 // the per-tag limit lives in lib/humanCheck.js.
-const contactLimiter = process.env.NODE_ENV === 'test'
-  ? (req, res, next) => next()
-  : rateLimit({
-      windowMs: 10 * 60 * 1000, // 10 min
-      max: 30,                  // 30 checks / reveals per IP per window
-      standardHeaders: true,
-      legacyHeaders: false,
-      message: { ok: false, message: 'Too many tries. Please wait a few minutes.' },
-    });
+function ipLimiter(windowMs, max) {
+  return process.env.NODE_ENV === 'test'
+    ? (req, res, next) => next()
+    : rateLimit({
+        windowMs, max,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { ok: false, message: 'Too many tries. Please wait a few minutes.' },
+      });
+}
+const challengeLimiter = ipLimiter(10 * 60 * 1000, 15); // 15 pictures per IP per 10 min
+const contactLimiter   = ipLimiter(10 * 60 * 1000, 10); // 10 answers per IP per 10 min
 
 // Razorpay webhook — registered BEFORE the body parsers so the signature can be
 // verified against the RAW request body. Machine-to-machine: it runs before the
@@ -613,11 +616,36 @@ app.get('/t/:code([a-zA-Z0-9]{8,9})', async (req, res) => {
 // -----------------------------------------------------------------------------
 const CONTACT_CODE = '/api/contact/:code([a-zA-Z0-9]{4,12})';
 
-// Built-in fallback challenge (only used until Turnstile keys are set).
-app.get(CONTACT_CODE + '/challenge', contactLimiter, (req, res) => {
+// Built-in picture code (only used until Turnstile keys are set). The token is
+// tied to a short-lived cookie, so a token copied to another client fails.
+const HC_COOKIE = 'st_hc';
+function hcCookie(req) {
+  const m = /(?:^|;\s*)st_hc=([A-Za-z0-9_-]{16,64})/.exec(req.headers.cookie || '');
+  return m ? m[1] : '';
+}
+app.get(CONTACT_CODE + '/challenge', challengeLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (humanCheck.mode() !== 'builtin') return res.status(404).json({ ok: false });
-  return res.json({ ok: true, ...humanCheck.newChallenge(req.params.code) });
+  const code = req.params.code;
+  try {
+    let length = 4; // medical pages: shorter code so a helper gets through fast
+    if (code !== 'DEMO') {
+      const tag = await prisma.tag.findUnique({ where: { tagId: code } });
+      if (!tag || !tag.isActive) return res.status(404).json({ ok: false, message: 'Tag not found.' });
+      if (!tagTypes.isMedical(tagTypes.effectiveType(tag))) length = 5;
+    }
+    let bind = hcCookie(req);
+    if (!bind) {
+      bind = crypto.randomBytes(18).toString('base64url');
+      res.cookie(HC_COOKIE, bind, {
+        httpOnly: true, sameSite: 'lax', maxAge: 30 * 60 * 1000, path: '/api/contact',
+        secure: process.env.NODE_ENV === 'production',
+      });
+    }
+    return res.json({ ok: true, ...humanCheck.newChallenge(code, bind, length) });
+  } catch (e) {
+    return res.status(500).json({ ok: false, message: 'Something went wrong. Please try again.' });
+  }
 });
 
 // Numbers for one tag, keyed by the field name the page buttons use.
@@ -643,7 +671,7 @@ app.post(CONTACT_CODE, contactLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
     if (req.body && req.body.website) return res.status(403).json({ ok: false, message: 'Check failed.' }); // honeypot
-    const passed = await humanCheck.verify(code, req.body, req.ip);
+    const passed = await humanCheck.verify(code, req.body, req.ip, hcCookie(req));
     if (!passed) return res.status(403).json({ ok: false, message: 'The check did not pass. Please try again.' });
 
     const nums = await contactNumbersFor(code);
