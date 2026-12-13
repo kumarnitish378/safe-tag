@@ -34,14 +34,14 @@
           { url: p.facebook,  label: 'Facebook',     icon: 'groups' },
           { url: p.twitter,   label: 'X / Twitter',  icon: 'alternate_email' },
           { url: p.linkedin,  label: 'LinkedIn',     icon: 'work' },
-          { url: p.whatsapp ? ('https://wa.me/91' + p.whatsapp) : null, label: 'WhatsApp', icon: 'chat' },
+          { url: p.whatsapp ? '#' : null, label: 'WhatsApp', icon: 'chat', gated: true },
           { url: p.website,   label: 'Website',      icon: 'language' }
         ].filter(function(l){ return l.url; });
       %>
       <% if (!links.length) { %><p class="scan-empty">No links added yet.</p><% } %>
       <div class="link-list">
         <% links.forEach(function(l){ %>
-          <a href="<%= l.url %>" target="_blank" rel="noopener" class="link-btn">
+          <a href="<%= l.url %>" target="_blank" rel="noopener" class="link-btn"<% if (l.gated) { %> data-hc-field="whatsapp" data-hc-act="wa"<% } %>>
             <span class="material-symbols-outlined ic"><%= l.icon %></span>
             <span><%= l.label %></span>
             <span class="material-symbols-outlined chev">chevron_right</span>
@@ -53,4 +53,5 @@
   </div>
 </div>
 
+<% if (p.whatsapp) { %><%- include('../layout/_contact_gate', { gateCode: tag_id }) %><% } %>
 <%- include('../layout/_foot', { hideFooter: true }) %>

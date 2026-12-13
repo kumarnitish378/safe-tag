@@ -42,14 +42,14 @@
     <div class="st-body">
       <% if (p.about) { %><p class="st-note"><%= p.about %></p><% } %>
 
-      <% if (p.phone) { %><div class="st-field"><div class="st-label"><span class="material-symbols-outlined">call</span>Phone</div><div class="st-value">+91 <%= p.phone %></div></div><% } %>
+      <% if (p.phone) { %><div class="st-field"><div class="st-label"><span class="material-symbols-outlined">call</span>Phone</div><div class="st-value" data-hc-show="phone"><a href="#" data-hc-field="phone" data-hc-act="call" style="color:inherit;">Tap to see the number</a></div></div><% } %>
       <% if (p.email) { %><div class="st-field"><div class="st-label"><span class="material-symbols-outlined">mail</span>Email</div><div class="st-value"><%= p.email %></div></div><% } %>
       <% if (p.website) { %><div class="st-field"><div class="st-label"><span class="material-symbols-outlined">language</span>Website</div><div class="st-value" style="word-break:break-all;"><%= p.website %></div></div><% } %>
 
       <div class="st-actions">
         <button onclick="saveContact()" class="st-btn st-btn-acc"><span class="material-symbols-outlined">download</span>Save to Contacts</button>
-        <% if (p.phone) { %><a href="tel:<%= p.phone %>" class="st-btn st-btn-out"><span class="material-symbols-outlined">call</span>Call</a><% } %>
-        <% if (p.phone) { %><a href="https://wa.me/91<%= p.phone %>" class="st-btn st-btn-out"><span class="material-symbols-outlined">chat</span>WhatsApp</a><% } %>
+        <% if (p.phone) { %><a href="#" data-hc-field="phone" data-hc-act="call" class="st-btn st-btn-out"><span class="material-symbols-outlined">call</span>Call</a><% } %>
+        <% if (p.phone) { %><a href="#" data-hc-field="phone" data-hc-act="wa" class="st-btn st-btn-out"><span class="material-symbols-outlined">chat</span>WhatsApp</a><% } %>
         <% if (p.email) { %><a href="mailto:<%= p.email %>" class="st-btn st-btn-out"><span class="material-symbols-outlined">mail</span>Email</a><% } %>
       </div>
     </div>
@@ -58,14 +58,22 @@
 </div>
 
 <script>
+  // The phone number is not in this page; Save asks for the robot check first.
   function saveContact() {
+    <% if (p.phone) { %>
+    window.SafeTagContact.get(function (c) { buildVcf(c.phone ? c.phone.display.replace(/\s/g, '') : ''); });
+    <% } else { %>
+    buildVcf('');
+    <% } %>
+  }
+  function buildVcf(tel) {
     var lines = ['BEGIN:VCARD','VERSION:3.0','FN:<%= (p.name||"").replace(/[\r\n]/g," ") %>',
       <% if (p.company) { %>'ORG:<%= (p.company||"").replace(/[\r\n]/g," ") %>',<% } %>
       <% if (p.title) { %>'TITLE:<%= (p.title||"").replace(/[\r\n]/g," ") %>',<% } %>
-      <% if (p.phone) { %>'TEL;TYPE=CELL:<%= p.phone %>',<% } %>
+      tel ? 'TEL;TYPE=CELL:' + tel : null,
       <% if (p.email) { %>'EMAIL:<%= p.email %>',<% } %>
       <% if (p.website) { %>'URL:<%= p.website %>',<% } %>
-      'END:VCARD'];
+      'END:VCARD'].filter(Boolean);
     var blob = new Blob([lines.join('\n')], { type: 'text/vcard' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -73,5 +81,6 @@
     a.click();
   }
 </script>
+<% if (p.phone) { %><%- include('../layout/_contact_gate', { gateCode: tag_id }) %><% } %>
 
 <%- include('../layout/_foot', { hideFooter: true }) %>

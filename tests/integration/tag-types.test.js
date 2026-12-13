@@ -59,10 +59,12 @@ describe('Multi-type scan dispatch — GET /t/:code', () => {
     expect(res.status).toBe(200);
     expect(res.text).not.toMatch(/9876500000/);            // number never shown as text
     expect(res.text).toMatch(/id="vhActions"/);            // Call / SMS / WhatsApp buttons
-    expect(res.text).toMatch(/data-act="call"/);
-    expect(res.text).toMatch(/data-act="sms"/);
-    expect(res.text).toMatch(/data-act="wa"/);
-    expect(res.text).toMatch(new RegExp(Buffer.from('9876500000').toString('base64')));
+    expect(res.text).toMatch(/data-hc-act="call"/);
+    expect(res.text).toMatch(/data-hc-act="sms"/);
+    expect(res.text).toMatch(/data-hc-act="wa"/);
+    // Not even base64: the number only comes from the server after the robot check.
+    expect(res.text).not.toContain(Buffer.from('9876500000').toString('base64'));
+    expect(res.text).toMatch(/id="hcOverlay"/);
     expect(res.text).not.toMatch(/\/t\/carAA1234\/notify/); // no message form
   });
 });
@@ -258,10 +260,11 @@ describe('Lost & Found contact buttons', () => {
   const checkButtons = (res) => {
     expect(res.status).toBe(200);
     expect(res.text).toMatch(/id="lfActions"/);
-    expect(res.text).toMatch(/data-act="call"/);
-    expect(res.text).toMatch(/data-act="sms"/);
-    expect(res.text).toMatch(/data-act="wa"/);
-    expect(res.text).toMatch(new RegExp(Buffer.from('9876500000').toString('base64')));
+    expect(res.text).toMatch(/data-hc-act="call"/);
+    expect(res.text).toMatch(/data-hc-act="sms"/);
+    expect(res.text).toMatch(/data-hc-act="wa"/);
+    expect(res.text).not.toContain(Buffer.from('9876500000').toString('base64'));
+    expect(res.text).toMatch(/id="hcOverlay"/);
     expect(res.text).not.toMatch(/9876500000/);              // number never shown as text
     expect(res.text).not.toMatch(/\/t\/bagAA1234\/notify/); // no message form
   };
