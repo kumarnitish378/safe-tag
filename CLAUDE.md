@@ -145,10 +145,10 @@ Clean single-page medical ID card layout. Key rules:
 - Header background: teal `#0D9488`
 - Card body: white
 - Patient name: **navy `#0A2342` with `!important`** — must have high contrast, never faded
-- Location/alert button label: **"🆘 Alert Emergency Contact via WhatsApp"** — not "Share My Location" (sounds like surveillance)
+- Location/alert button label: **"Alert Emergency Contact via WhatsApp"** with a Material Symbols icon — not "Share My Location" (sounds like surveillance)
 - Logo in header: **inline SVG price-tag icon** (`stroke="white"`) — NOT `<img>` (causes white box on teal)
 - No multi-theme swipe cards; no red alert bars
-- **Contact number = tap-to-reveal (privacy)**: the page shows a **"📞 Show Emergency Contact"** button, NOT the number or `tel:` links. Numbers (primary/secondary/WhatsApp) are **base64-encoded in the page JS** (`var C = {p,s,w}`) and decoded on tap via `revealContact()`. This keeps plain digits out of the HTML source so naive scrapers/bots get nothing. **Do NOT revert to always-visible `tel:` buttons.** (Encoding is not real encryption — a determined attacker can decode; the goal is stopping casual/bulk harvesting.) The WhatsApp live-location alert also decodes from `C.p`.
+- **Contact number = tap-to-reveal (privacy)**: the page shows a **"Show Emergency Contact"** button (with a Material Symbols icon), NOT the number or `tel:` links. Numbers (primary/secondary/WhatsApp) are **base64-encoded in the page JS** (`var C = {p,s,w}`) and decoded on tap via `revealContact()`. This keeps plain digits out of the HTML source so naive scrapers/bots get nothing. **Do NOT revert to always-visible `tel:` buttons.** (Encoding is not real encryption — a determined attacker can decode; the goal is stopping casual/bulk harvesting.) The WhatsApp live-location alert also decodes from `C.p`.
 
 ### Auth Pages (`/login` and `/register`)
 Split-screen layout:
@@ -159,6 +159,9 @@ Split-screen layout:
 - DO NOT revert to the card-on-dark-background layout
 
 ---
+
+## No Emojis (owner's rule, 13 Dec 2026)
+- No emoji characters anywhere in website or app text, labels, toasts or generated messages. Where an emoji would go, use an icon: a Material Symbols Outlined `<span class="material-symbols-outlined">name</span>` or an inline SVG.
 
 ## Security Rules
 - **NEVER commit `.env`** — it contains real SMTP credentials and session secret
