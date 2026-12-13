@@ -11,7 +11,8 @@
 
   The owner's number is NOT in this page. The server returns it only after the
   check passes (POST /api/contact/:code). Mode comes from res.locals.humanCheck:
-  Cloudflare Turnstile when its keys are set, else a built-in sum question.
+  Cloudflare Turnstile when its keys are set, else a built-in picture code
+  (distorted digits drawn by the server, see lib/humanCheck.js).
 %>
 <style>
   .hc-overlay{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:1rem;background:rgba(10,35,66,.55)}
@@ -34,6 +35,11 @@
   .hc-btn[disabled]{opacity:.6;cursor:default}
   .hc-msg{font-size:.85rem;margin-top:.7rem;min-height:1.2em;color:#b91c1c}
   .hc-msg.ok{color:#15803d}
+  .hc-pic{display:flex;align-items:center;gap:.4rem;justify-content:center}
+  .hc-pic img{display:block;width:100%;max-width:15rem;height:auto;border-radius:10px;border:1px solid #e2e8f0;user-select:none;-webkit-user-drag:none;pointer-events:none}
+  .hc-new{flex:0 0 auto;width:2.6rem;height:2.6rem;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f766e;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .hc-new:hover{background:#f0fdfa}
+  .hc-q input{letter-spacing:.3em}
   .hc-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 </style>
 
@@ -176,25 +182,38 @@
     document.head.appendChild(s);
   }
 
-  // ---- Built-in fallback: a small sum -------------------------------------
+  // ---- Built-in fallback: distorted picture code ---------------------------
+  // The answer is only in the picture; every answer (right or wrong) uses the
+  // code up, so a wrong answer loads a new picture.
   function loadChallenge() {
     body.innerHTML = '<div class="hc-widget">Loading check...</div>';
     fetch(API + '/challenge', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        if (!j.ok) throw new Error('no challenge');
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+      .then(function (res) {
+        var j = res.j || {};
+        if (!j.ok || !/^data:image\/svg\+xml;base64,[A-Za-z0-9+\/=]+$/.test(j.image || '')) {
+          body.innerHTML = ''; setMsg(j.message || 'The check could not load. Please try again.'); return;
+        }
         challenge = j;
+        var n = j.length === 4 ? 4 : 5;
         body.innerHTML =
           '<form class="hc-q" id="hcForm" autocomplete="off">' +
-            '<label for="hcAns">What is ' + j.question.replace(/[^0-9 +]/g, '') + '?</label>' +
-            '<input id="hcAns" name="answer" inputmode="numeric" pattern="[0-9]*" maxlength="3" required>' +
+            '<label for="hcAns">Type the ' + n + ' numbers you see</label>' +
+            '<div class="hc-pic"><img id="hcImg" alt="Picture of ' + n + ' numbers to type">' +
+              '<button type="button" class="hc-new" id="hcNew" aria-label="Show a new picture" title="New picture">' +
+                '<span class="material-symbols-outlined">refresh</span></button></div>' +
+            '<input id="hcAns" name="answer" inputmode="numeric" pattern="[0-9]*" maxlength="' + n + '" required>' +
             '<button class="hc-btn" type="submit"><span class="material-symbols-outlined">verified_user</span>Verify</button>' +
           '</form>';
+        document.getElementById('hcImg').src = j.image;
         var input = document.getElementById('hcAns');
         try { input.focus(); } catch (e) {}
+        document.getElementById('hcNew').addEventListener('click', function () { setMsg(''); loadChallenge(); });
         document.getElementById('hcForm').addEventListener('submit', function (e) {
           e.preventDefault();
-          submit({ challengeToken: challenge.token, answer: input.value });
+          var v = input.value.replace(/\D/g, '');
+          if (v.length !== n) { setMsg('Please type all ' + n + ' numbers.'); return; }
+          submit({ challengeToken: challenge.token, answer: v });
         });
       })
       .catch(function () { body.innerHTML = ''; setMsg('The check could not load. Please try again.'); });
