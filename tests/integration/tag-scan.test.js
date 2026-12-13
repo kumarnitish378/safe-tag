@@ -261,9 +261,11 @@ describe('GET /emergency/:tag_id', () => {
     expect(res.text).not.toMatch(/9876543210/);
     expect(res.text).not.toMatch(/9998887776/);
     expect(res.text).not.toMatch(/tel:\+91\d/);
-    expect(res.text).toMatch(/Show Emergency Contact/);
-    // The number is present only base64-encoded (defeats naive scrapers).
-    expect(res.text).toContain(Buffer.from('9876543210', 'utf8').toString('base64'));
+    expect(res.text).toMatch(/Call Emergency Contact/);
+    // Not even base64: the number only comes from the server after the robot check.
+    expect(res.text).not.toContain(Buffer.from('9876543210', 'utf8').toString('base64'));
+    expect(res.text).not.toContain(Buffer.from('9998887776', 'utf8').toString('base64'));
+    expect(res.text).toMatch(/id="hcOverlay"/);
   });
 
   it('returns 404 when tag does not exist', async () => {

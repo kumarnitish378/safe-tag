@@ -1,0 +1,230 @@
+<%#
+  "I'm not a robot" gate for finder-page contact buttons. Include once per tag
+  page with:  include('../layout/_contact_gate', { gateCode: tag_id })
+
+  Buttons stay visible. Mark each one with:
+    data-hc-field="contact|phone|whatsapp|primary|secondary"  which number
+    data-hc-act="call|sms|wa"                                  which app
+    data-hc-text="..."   optional message (SMS body / WhatsApp text)
+  Elements with data-hc-show="<field>" get the number as text after the check.
+  Other code can call window.SafeTagContact.get(function (contacts) { ... }).
+
+  The owner's number is NOT in this page. The server returns it only after the
+  check passes (POST /api/contact/:code). Mode comes from res.locals.humanCheck:
+  Cloudflare Turnstile when its keys are set, else a built-in sum question.
+%>
+<style>
+  .hc-overlay{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:1rem;background:rgba(10,35,66,.55)}
+  .hc-overlay.open{display:flex}
+  .hc-box{width:100%;max-width:22rem;background:#fff;border-radius:18px;padding:1.4rem 1.25rem 1.2rem;box-shadow:0 24px 60px rgba(10,35,66,.35);text-align:center;position:relative;font-family:inherit}
+  .hc-close{position:absolute;top:.5rem;right:.5rem;width:2.2rem;height:2.2rem;border:0;background:transparent;border-radius:999px;cursor:pointer;color:#5b6b7f;display:inline-flex;align-items:center;justify-content:center}
+  .hc-close:hover{background:#f1f5f9}
+  .hc-ic{width:3rem;height:3rem;margin:0 auto .6rem;border-radius:999px;display:flex;align-items:center;justify-content:center;background:#ccfbf1;color:#0f766e}
+  .hc-ic .material-symbols-outlined{font-size:1.6rem}
+  .hc-title{font-family:'Sora',sans-serif;font-weight:700;color:#0A2342;font-size:1.1rem;margin:0}
+  .hc-sub{font-size:.88rem;line-height:1.5;color:#5b6b7f;margin:.35rem 0 1rem}
+  .hc-widget{min-height:70px;display:flex;align-items:center;justify-content:center}
+  .hc-q{display:flex;flex-direction:column;gap:.6rem;align-items:stretch}
+  .hc-q label{font-weight:700;color:#0A2342;font-size:1rem}
+  .hc-q input{font:inherit;font-size:1.15rem;text-align:center;padding:.65rem;border:1.5px solid #cbd5e1;border-radius:12px;outline:none}
+  .hc-q input:focus{border-color:#0D9488}
+  .hc-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;width:100%;padding:.8rem 1rem;border-radius:999px;border:0;cursor:pointer;
+    font:inherit;font-weight:700;font-size:1rem;background:#0D9488;color:#fff;text-decoration:none;min-height:44px}
+  .hc-btn:hover{background:#0f766e}
+  .hc-btn[disabled]{opacity:.6;cursor:default}
+  .hc-msg{font-size:.85rem;margin-top:.7rem;min-height:1.2em;color:#b91c1c}
+  .hc-msg.ok{color:#15803d}
+  .hc-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+</style>
+
+<div class="hc-overlay" id="hcOverlay" role="dialog" aria-modal="true" aria-labelledby="hcTitle">
+  <div class="hc-box">
+    <button type="button" class="hc-close" id="hcClose" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+    <div class="hc-ic"><span class="material-symbols-outlined" id="hcIcon">verified_user</span></div>
+    <h2 class="hc-title" id="hcTitle">Quick check</h2>
+    <p class="hc-sub" id="hcSub">Please confirm you are not a robot. This keeps the owner's number safe from automated scraping.</p>
+    <div id="hcBody"></div>
+    <div class="hc-hp" aria-hidden="true"><input type="text" id="hcWebsite" tabindex="-1" autocomplete="off"></div>
+    <p class="hc-msg" id="hcMsg" role="status"></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var CODE = <%- safeJson(String(gateCode || '')) %>;
+  var CFG  = <%- safeJson(humanCheck || { mode: 'builtin' }) %>;
+  var API  = '/api/contact/' + encodeURIComponent(CODE);
+  var contacts = null;      // filled after a passed check
+  var waiting = [];         // callbacks waiting for contacts
+  var pendingEl = null;     // button the finder tapped
+  var tsWidget = null, tsLoading = false, challenge = null;
+
+  var ov = document.getElementById('hcOverlay');
+  var body = document.getElementById('hcBody');
+  var msg = document.getElementById('hcMsg');
+  var sub = document.getElementById('hcSub');
+  var icon = document.getElementById('hcIcon');
+  var title = document.getElementById('hcTitle');
+
+  function setMsg(t, ok) { msg.textContent = t || ''; msg.className = 'hc-msg' + (ok ? ' ok' : ''); }
+  function close() {
+    ov.classList.remove('open');
+    if (!contacts) { waiting = []; pendingEl = null; }
+  }
+  document.getElementById('hcClose').addEventListener('click', close);
+  ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+
+  function hrefFor(el) {
+    var c = contacts && contacts[el.getAttribute('data-hc-field')];
+    var act = el.getAttribute('data-hc-act');
+    if (!c || !c[act]) return '';
+    var text = el.getAttribute('data-hc-text');
+    if (!text) return c[act];
+    if (act === 'sms') return c[act] + '?body=' + encodeURIComponent(text);
+    if (act === 'wa') return c[act] + '?text=' + encodeURIComponent(text);
+    return c[act];
+  }
+
+  function applyLinks() {
+    var els = document.querySelectorAll('[data-hc-act]');
+    for (var i = 0; i < els.length; i++) {
+      var h = hrefFor(els[i]);
+      if (h) { els[i].setAttribute('href', h); els[i].setAttribute('data-hc-ready', '1'); }
+    }
+    var shows = document.querySelectorAll('[data-hc-show]');
+    for (var j = 0; j < shows.length; j++) {
+      var c = contacts[shows[j].getAttribute('data-hc-show')];
+      if (c) shows[j].textContent = c.display;
+    }
+  }
+
+  function showVerified() {
+    icon.textContent = 'check_circle';
+    title.textContent = 'Thank you';
+    setMsg('');
+    var h = pendingEl ? hrefFor(pendingEl) : '';
+    if (h) {
+      sub.textContent = 'Opening the app now. If nothing opens, tap the button below.';
+      body.innerHTML = '';
+      var a = document.createElement('a');
+      a.className = 'hc-btn';
+      a.href = h;
+      a.innerHTML = pendingEl.innerHTML;
+      a.addEventListener('click', function () { setTimeout(close, 300); });
+      body.appendChild(a);
+      try { window.location.href = h; } catch (e) {}
+    } else {
+      sub.textContent = 'You can now contact the owner.';
+      body.innerHTML = '';
+      setTimeout(close, 900);
+    }
+    pendingEl = null;
+  }
+
+  function submit(proof) {
+    setMsg('Checking...', true);
+    proof.website = document.getElementById('hcWebsite').value;
+    fetch(API, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(proof)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
+    }).then(function (res) {
+      if (res.status === 200 && res.j.ok && res.j.contacts) {
+        contacts = res.j.contacts;
+        applyLinks();
+        var cbs = waiting; waiting = [];
+        showVerified();
+        cbs.forEach(function (cb) { try { cb(contacts); } catch (e) {} });
+        return;
+      }
+      setMsg(res.j.message || 'The check did not pass. Please try again.');
+      if (res.status === 403) restartCheck();
+    }).catch(function () {
+      setMsg('Network problem. Please check your connection and try again.');
+      restartCheck();
+    });
+  }
+
+  function restartCheck() {
+    if (CFG.mode === 'turnstile') { if (window.turnstile && tsWidget !== null) window.turnstile.reset(tsWidget); }
+    else loadChallenge();
+  }
+
+  // ---- Cloudflare Turnstile -------------------------------------------------
+  function renderTurnstile() {
+    body.innerHTML = '<div class="hc-widget" id="hcTs"></div>';
+    tsWidget = window.turnstile.render('#hcTs', {
+      sitekey: CFG.siteKey,
+      action: 'contact',
+      callback: function (token) { submit({ turnstileToken: token }); },
+      'error-callback': function () { setMsg('The check could not load. Please try again.'); },
+      'expired-callback': function () { window.turnstile.reset(tsWidget); }
+    });
+  }
+  function startTurnstile() {
+    if (window.turnstile) return renderTurnstile();
+    body.innerHTML = '<div class="hc-widget">Loading check...</div>';
+    if (tsLoading) return;
+    tsLoading = true;
+    window.hcTsReady = function () { renderTurnstile(); };
+    var s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=hcTsReady';
+    s.async = true; s.defer = true;
+    s.onerror = function () { tsLoading = false; setMsg('The check could not load. Please check your connection.'); };
+    document.head.appendChild(s);
+  }
+
+  // ---- Built-in fallback: a small sum -------------------------------------
+  function loadChallenge() {
+    body.innerHTML = '<div class="hc-widget">Loading check...</div>';
+    fetch(API + '/challenge', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) throw new Error('no challenge');
+        challenge = j;
+        body.innerHTML =
+          '<form class="hc-q" id="hcForm" autocomplete="off">' +
+            '<label for="hcAns">What is ' + j.question.replace(/[^0-9 +]/g, '') + '?</label>' +
+            '<input id="hcAns" name="answer" inputmode="numeric" pattern="[0-9]*" maxlength="3" required>' +
+            '<button class="hc-btn" type="submit"><span class="material-symbols-outlined">verified_user</span>Verify</button>' +
+          '</form>';
+        var input = document.getElementById('hcAns');
+        try { input.focus(); } catch (e) {}
+        document.getElementById('hcForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          submit({ challengeToken: challenge.token, answer: input.value });
+        });
+      })
+      .catch(function () { body.innerHTML = ''; setMsg('The check could not load. Please try again.'); });
+  }
+
+  function openCheck() {
+    icon.textContent = 'verified_user';
+    title.textContent = 'Quick check';
+    sub.textContent = 'Please confirm you are not a robot. This keeps the owner\'s number safe from automated scraping.';
+    setMsg('');
+    ov.classList.add('open');
+    if (CFG.mode === 'turnstile' && CFG.siteKey) startTurnstile(); else loadChallenge();
+  }
+
+  // Public helper for buttons that need the numbers in code (location share, vCard save).
+  window.SafeTagContact = {
+    get: function (cb) {
+      if (contacts) return cb(contacts);
+      waiting.push(cb);
+      if (!ov.classList.contains('open')) openCheck();
+    }
+  };
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-hc-act]') : null;
+    if (!el || ov.contains(el)) return;
+    if (el.getAttribute('data-hc-ready') === '1') return; // already verified: open the app
+    e.preventDefault();
+    pendingEl = el;
+    openCheck();
+  });
+})();
+</script>

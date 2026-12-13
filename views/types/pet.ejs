@@ -51,12 +51,15 @@
       <% } %>
 
       <div class="st-actions">
-        <a href="tel:<%= p.contact %>" class="st-btn st-btn-acc"><span class="material-symbols-outlined">call</span>Call my family</a>
-        <a href="https://wa.me/91<%= p.contact %>?text=<%= encodeURIComponent('Hi! I found your pet ' + (p.petName||'')) %>" class="st-btn st-btn-out"><span class="material-symbols-outlined">chat</span>Message on WhatsApp</a>
+        <% if (p.contact) { %>
+        <a href="#" data-hc-field="contact" data-hc-act="call" class="st-btn st-btn-acc"><span class="material-symbols-outlined">call</span>Call my family</a>
+        <a href="#" data-hc-field="contact" data-hc-act="wa" data-hc-text="<%= 'Hi! I found your pet ' + (p.petName||'') %>" class="st-btn st-btn-out"><span class="material-symbols-outlined">chat</span>Message on WhatsApp</a>
+        <% } %>
       </div>
     </div>
   </div>
   <p class="st-foot">Powered by SafeTag</p>
 </div>
 
+<% if (p.contact) { %><%- include('../layout/_contact_gate', { gateCode: tag_id }) %><% } %>
 <%- include('../layout/_foot', { hideFooter: true }) %>

@@ -448,16 +448,29 @@ html, body { background: var(--cream); margin: 0; padding: 0; }
         <div class="ep-val">Tap below to call</div>
       </div>
 
-      <!-- Contact numbers are revealed on tap (see script below): they are NOT
-           emitted as plain digits or tel: links in the page source, so casual
-           scrapers/bots that harvest the raw HTML get nothing. -->
+      <!-- Contact numbers are NOT in this page. Each button asks for a quick
+           robot check; only then does the server return the number and the
+           phone's calling / WhatsApp app opens. -->
       <div class="ep-btn-area" id="epBtnArea">
         <% if (profile.mobile_primary) { %>
-        <button id="epRevealBtn" type="button" class="ep-call-primary" onclick="revealContact()">
-          <span class="material-symbols-outlined">call</span> Show Emergency Contact
-        </button>
+        <a href="#" class="ep-call-primary" data-hc-field="primary" data-hc-act="call">
+          <span class="material-symbols-outlined">call</span> Call Emergency Contact
+        </a>
+        <% } %>
+        <% if (profile.mobile_secondary) { %>
+        <a href="#" class="ep-call-alt" data-hc-field="secondary" data-hc-act="call">
+          <span class="material-symbols-outlined">call</span> Call Emergency Contact 2
+        </a>
+        <% } %>
+        <% if (profile.owner_whatsapp) { %>
+        <a href="#" class="ep-wa-btn" data-hc-field="whatsapp" data-hc-act="wa" target="_blank" rel="noopener"
+           data-hc-text="<%= 'I found someone with a SafeTag ID: ' + tag_id + '. Person: ' + (profile.name || '') %>">
+          <span class="material-symbols-outlined">chat</span> WhatsApp Emergency Contact
+        </a>
+        <% } %>
+        <% if (profile.mobile_primary) { %>
         <noscript>
-          <div class="ep-loc-status" style="display:block;">Enable JavaScript to view the emergency contact number.</div>
+          <div class="ep-loc-status" style="display:block;">Enable JavaScript to contact the emergency contact.</div>
         </noscript>
         <% } %>
       </div>
@@ -504,40 +517,24 @@ html, body { background: var(--cream); margin: 0; padding: 0; }
   </div><!-- end ep-body -->
 </div><!-- end ep-wrap -->
 
+<% if (profile.mobile_primary || profile.mobile_secondary || profile.owner_whatsapp) { %><%- include('layout/_contact_gate', { gateCode: tag_id }) %><% } %>
 <script>
 (function () {
-  // Contact numbers are base64-encoded so they are NOT present as plain digits
-  // (or tel: links) in the page source — this defeats naive scrapers/bots.
-  // A responder taps "Show Emergency Contact" to decode and reveal the actions.
-  var C = {
-    p: <%- JSON.stringify(Buffer.from(String(profile.mobile_primary   || ''), 'utf8').toString('base64')) %>,
-    s: <%- JSON.stringify(Buffer.from(String(profile.mobile_secondary || ''), 'utf8').toString('base64')) %>,
-    w: <%- JSON.stringify(Buffer.from(String(profile.owner_whatsapp    || ''), 'utf8').toString('base64')) %>
-  };
+  // The contact number is not in this page. Sharing location asks for the
+  // robot check first (window.SafeTagContact, from layout/_contact_gate).
   var tagId   = <%- safeJson(tag_id) %>;
   var name    = <%- safeJson(profile.name || '') %>;
-  function dec(b) { try { return b ? atob(b) : ''; } catch (e) { return ''; } }
-
-  window.revealContact = function () {
-    var p = dec(C.p), s = dec(C.s), w = dec(C.w);
-    var waMsg = encodeURIComponent('I found someone with a SafeTag ID: ' + tagId + '. Person: ' + name);
-    var ico = '<span class="material-symbols-outlined">call</span> ';
-    var waIco = '<span class="material-symbols-outlined">chat</span> ';
-    var html = '';
-    if (p) html += '<a href="tel:+91' + p + '" class="ep-call-primary">' + ico + 'Call Emergency Contact</a>';
-    if (s) html += '<a href="tel:+91' + s + '" class="ep-call-alt">' + ico + 'Call Emergency Contact 2</a>';
-    if (w) html += '<a href="https://wa.me/91' + w + '?text=' + waMsg + '" target="_blank" rel="noopener" class="ep-wa-btn">' + waIco + 'WhatsApp Emergency Contact</a>';
-    var btn = document.getElementById('epRevealBtn');
-    if (!btn) return;
-    btn.insertAdjacentHTML('afterend', html);
-    btn.remove();
-  };
 
   window.shareLocation = function () {
+    if (!window.SafeTagContact) return;
+    window.SafeTagContact.get(function (c) {
+      if (c.primary) sendLocation(c.primary.wa);
+    });
+  };
+
+  function sendLocation(waBase) {
     var btn    = document.getElementById('epLocBtn');
     var status = document.getElementById('epLocStatus');
-    var primary = dec(C.p);
-    if (!primary) return;
     if (!navigator.geolocation) {
       status.textContent = 'Location not supported on this device.';
       status.style.display = 'block';
@@ -552,29 +549,29 @@ html, body { background: var(--cream); margin: 0; padding: 0; }
         var lng  = pos.coords.longitude.toFixed(5);
         var maps = 'https://maps.google.com/?q=' + lat + ',' + lng;
         var msg  = encodeURIComponent(
-          'EMERGENCY — I found someone with a SafeTag.\n' +
+          'EMERGENCY: I found someone with a SafeTag.\n' +
           'Tag ID: ' + tagId + '\n' +
           'Person: ' + name + '\n' +
           'My location: ' + maps
         );
-        window.open('https://wa.me/91' + primary + '?text=' + msg, '_blank');
+        window.location.href = waBase + '?text=' + msg;
         btn.innerHTML = LOC_LABEL;
         btn.disabled = false;
       },
       function () {
         var msg = encodeURIComponent(
-          'EMERGENCY — I found someone with a SafeTag.\n' +
+          'EMERGENCY: I found someone with a SafeTag.\n' +
           'Tag ID: ' + tagId + '\n' +
           'Person: ' + name + '\n' +
           '(Could not get precise location)'
         );
-        window.open('https://wa.me/91' + primary + '?text=' + msg, '_blank');
+        window.location.href = waBase + '?text=' + msg;
         btn.innerHTML = LOC_LABEL;
         btn.disabled = false;
       },
       { timeout: 10000 }
     );
-  };
+  }
 })();
 </script>
 

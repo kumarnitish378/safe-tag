@@ -49,8 +49,8 @@
       <% } %>
 
       <div class="scan-actions">
-        <% if (p.whatsapp) { %><a href="https://wa.me/91<%= p.whatsapp %>?text=<%= encodeURIComponent('Hi, I saw your catalog on SafeTag') %>" class="scan-btn"><span class="material-symbols-outlined">chat</span>Order on WhatsApp</a><% } %>
-        <% if (p.phone) { %><a href="tel:<%= p.phone %>" class="scan-btn scan-btn-outline"><span class="material-symbols-outlined">call</span>Call</a><% } %>
+        <% if (p.whatsapp) { %><a href="#" data-hc-field="whatsapp" data-hc-act="wa" data-hc-text="Hi, I saw your catalog on SafeTag" class="scan-btn"><span class="material-symbols-outlined">chat</span>Order on WhatsApp</a><% } %>
+        <% if (p.phone) { %><a href="#" data-hc-field="phone" data-hc-act="call" class="scan-btn scan-btn-outline"><span class="material-symbols-outlined">call</span>Call</a><% } %>
         <% if (p.website) { %><a href="<%= p.website %>" target="_blank" rel="noopener" class="scan-btn scan-btn-outline"><span class="material-symbols-outlined">language</span>Visit Website</a><% } %>
       </div>
 
@@ -59,4 +59,5 @@
   </div>
 </div>
 
+<% if (p.phone || p.whatsapp) { %><%- include('../layout/_contact_gate', { gateCode: tag_id }) %><% } %>
 <%- include('../layout/_foot', { hideFooter: true }) %>

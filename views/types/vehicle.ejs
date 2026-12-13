@@ -47,17 +47,15 @@
       <% if (p.note) { %><p class="st-note" style="font-style:italic;margin-top:.4rem;">"<%= p.note %>"</p><% } %>
 
       <%
-        // Call / SMS / WhatsApp buttons, same as Lost & Found. The number is
-        // base64-encoded so it never appears as plain digits or tel: links in the
-        // page source; JS builds the links.
+        // Call / SMS / WhatsApp buttons. The owner's number is NOT in this page:
+        // a tap asks for the robot check, then the server returns the links.
+        var vhMsg = 'Hi, I am near your vehicle' + (p.vehicleNo ? ' ' + p.vehicleNo : '') + ' (SafeTag).';
       %>
       <% if (p.contact) { %>
-        <div class="st-actions" id="vhActions"
-             data-n="<%= Buffer.from(String(p.contact), 'utf8').toString('base64') %>"
-             data-plate="<%= p.vehicleNo || '' %>">
-          <a class="st-btn st-btn-acc" data-act="call" href="#"><span class="material-symbols-outlined">call</span>Call the owner</a>
-          <a class="st-btn st-btn-out" data-act="sms" href="#"><span class="material-symbols-outlined">sms</span>Send an SMS</a>
-          <a class="st-btn st-btn-wa" data-act="wa" href="#" target="_blank" rel="noopener"><span class="material-symbols-outlined">chat</span>WhatsApp the owner</a>
+        <div class="st-actions" id="vhActions">
+          <a class="st-btn st-btn-acc" data-hc-field="contact" data-hc-act="call" href="#"><span class="material-symbols-outlined">call</span>Call the owner</a>
+          <a class="st-btn st-btn-out" data-hc-field="contact" data-hc-act="sms" data-hc-text="<%= vhMsg %>" href="#"><span class="material-symbols-outlined">sms</span>Send an SMS</a>
+          <a class="st-btn st-btn-wa" data-hc-field="contact" data-hc-act="wa" data-hc-text="<%= vhMsg %>" href="#" target="_blank" rel="noopener"><span class="material-symbols-outlined">chat</span>WhatsApp the owner</a>
           <p class="st-private"><span class="material-symbols-outlined">lock</span>The owner's number is never shown on this page.</p>
         </div>
       <% } %>
@@ -66,24 +64,6 @@
   <p class="st-foot">Powered by SafeTag</p>
 </div>
 
-<script>
-(function () {
-  var box = document.getElementById('vhActions');
-  if (!box) return;
-  var n = '';
-  try { n = atob(box.getAttribute('data-n') || ''); } catch (e) {}
-  n = n.replace(/\D/g, '');
-  if (!n) { box.parentNode.removeChild(box); return; }
-  var plate = box.getAttribute('data-plate') || '';
-  var msg = encodeURIComponent('Hi, I am near your vehicle' + (plate ? ' ' + plate : '') + ' (SafeTag).');
-  var links = box.querySelectorAll('[data-act]');
-  for (var i = 0; i < links.length; i++) {
-    var act = links[i].getAttribute('data-act');
-    links[i].href = act === 'call' ? 'tel:+91' + n
-                  : act === 'sms'  ? 'sms:+91' + n + '?body=' + msg
-                  : 'https://wa.me/91' + n + '?text=' + msg;
-  }
-})();
-</script>
+<% if (p.contact) { %><%- include('../layout/_contact_gate', { gateCode: tag_id }) %><% } %>
 
 <%- include('../layout/_foot', { hideFooter: true }) %>

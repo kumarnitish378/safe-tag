@@ -45,6 +45,7 @@ const {
 } = require('./lib/helpers');
 
 const tagTypes = require('./lib/tagTypes');
+const humanCheck = require('./lib/humanCheck');
 const { buildStickerPdf } = require('./lib/stickerPdf');
 
 const app = express();
@@ -226,6 +227,18 @@ const alertLimiter = process.env.NODE_ENV === 'test'
       message: { ok: false, message: 'Too many alerts. Please wait a few minutes.' },
     });
 
+// Limiter for the finder-page contact reveal (robot check + number). Per IP;
+// the per-tag limit lives in lib/humanCheck.js.
+const contactLimiter = process.env.NODE_ENV === 'test'
+  ? (req, res, next) => next()
+  : rateLimit({
+      windowMs: 10 * 60 * 1000, // 10 min
+      max: 30,                  // 30 checks / reveals per IP per window
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { ok: false, message: 'Too many tries. Please wait a few minutes.' },
+    });
+
 // Razorpay webhook — registered BEFORE the body parsers so the signature can be
 // verified against the RAW request body. Machine-to-machine: it runs before the
 // session/CSRF middleware, so no token is needed (and none is expected).
@@ -329,6 +342,7 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   res.locals.IS_PROD = process.env.NODE_ENV === 'production';
   res.locals.safeJson = safeJson; // XSS-safe serializer for inline <script> data
+  res.locals.humanCheck = humanCheck.clientConfig(); // robot check before contact numbers
   res.locals.csrfToken = req.session.csrfToken;
   res.locals.user = req.session.user || null;
   res.locals.userToken = null; // kept for template compat
@@ -434,31 +448,33 @@ app.get('/qr/:tagId', async (req, res) => {
 // =============================================================================
 // Demo emergency page (hardcoded — always works regardless of DB state)
 // =============================================================================
+const DEMO_PROFILE = {
+  name: 'Aarav Sharma',
+  age: 8,
+  blood_group: 'O+',
+  mobile_primary: '7004969879',
+  mobile_secondary: null,
+  email: 'parent@example.com',
+  address: '12 MG Road, Bengaluru 560001',
+  medical_conditions: 'Mild asthma',
+  allergies: 'Peanuts, Penicillin',
+  medications: 'Salbutamol inhaler (as needed)',
+  custom_message: 'Please call the emergency contact. Father speaks English and Kannada.',
+  parent_name: 'Rajesh Sharma',
+  owner_whatsapp: null,
+  photo_url: null,
+  category: 'CHILD',
+  latitude: null,
+  longitude: null,
+  theme: 'classic',
+};
+
 app.get('/demo', (req, res) => {
   res.render('emergency', {
     title: 'SafeTag Demo — See How Emergency Profile Works',
     seoDesc: 'See a live SafeTag emergency profile demo. One QR scan opens blood group, allergies, emergency contacts, and medical info instantly — no app required. Protect your family today.',
     tag_id: 'DEMO',
-    profile: {
-      name: 'Aarav Sharma',
-      age: 8,
-      blood_group: 'O+',
-      mobile_primary: '7004969879',
-      mobile_secondary: null,
-      email: 'parent@example.com',
-      address: '12 MG Road, Bengaluru 560001',
-      medical_conditions: 'Mild asthma',
-      allergies: 'Peanuts, Penicillin',
-      medications: 'Salbutamol inhaler (as needed)',
-      custom_message: 'Please call the emergency contact. Father speaks English and Kannada.',
-      parent_name: 'Rajesh Sharma',
-      owner_whatsapp: null,
-      photo_url: null,
-      category: 'CHILD',
-      latitude: null,
-      longitude: null,
-      theme: 'classic',
-    },
+    profile: DEMO_PROFILE,
     activated: false,
     flaskApiUrl: BASE_URL,
   });
@@ -586,6 +602,64 @@ app.get('/t/:code([a-zA-Z0-9]{8,9})', async (req, res) => {
     });
   } catch (e) {
     return res.status(500).render('500', { title: 'Unable to reach server' });
+  }
+});
+
+// -----------------------------------------------------------------------------
+// Finder contact reveal, behind an "I'm not a robot" check.
+// Tag pages never carry the owner's number. Call / SMS / WhatsApp buttons ask
+// for the check, then POST here; only a passed check returns the links.
+// Works for every page type: medical (/emergency, /demo) and the generic types.
+// -----------------------------------------------------------------------------
+const CONTACT_CODE = '/api/contact/:code([a-zA-Z0-9]{4,12})';
+
+// Built-in fallback challenge (only used until Turnstile keys are set).
+app.get(CONTACT_CODE + '/challenge', contactLimiter, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (humanCheck.mode() !== 'builtin') return res.status(404).json({ ok: false });
+  return res.json({ ok: true, ...humanCheck.newChallenge(req.params.code) });
+});
+
+// Numbers for one tag, keyed by the field name the page buttons use.
+async function contactNumbersFor(code) {
+  if (code === 'DEMO') {
+    return { primary: DEMO_PROFILE.mobile_primary, secondary: DEMO_PROFILE.mobile_secondary, whatsapp: DEMO_PROFILE.owner_whatsapp };
+  }
+  const tag = await prisma.tag.findUnique({ where: { tagId: code }, include: { profile: true } });
+  if (!tag || !tag.isActive) return null;
+  const type = tagTypes.effectiveType(tag);
+  if (tagTypes.isMedical(type)) {
+    if (!tag.profile) return null;
+    return { primary: tag.profile.mobilePrimary, secondary: tag.profile.mobileSecondary, whatsapp: tag.profile.ownerWhatsapp };
+  }
+  const gp = await prisma.tagProfile.findUnique({ where: { tagId: code } });
+  if (!gp) return null;
+  const p = JSON.parse(gp.data || '{}');
+  return { contact: p.contact, phone: p.phone, whatsapp: p.whatsapp };
+}
+
+app.post(CONTACT_CODE, contactLimiter, async (req, res) => {
+  const code = req.params.code;
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (req.body && req.body.website) return res.status(403).json({ ok: false, message: 'Check failed.' }); // honeypot
+    const passed = await humanCheck.verify(code, req.body, req.ip);
+    if (!passed) return res.status(403).json({ ok: false, message: 'The check did not pass. Please try again.' });
+
+    const nums = await contactNumbersFor(code);
+    if (!nums) return res.status(404).json({ ok: false, message: 'Tag not found.' });
+    const contacts = {};
+    for (const [k, v] of Object.entries(nums)) {
+      const l = humanCheck.linksFor(v);
+      if (l) contacts[k] = l;
+    }
+    if (!Object.keys(contacts).length) return res.status(404).json({ ok: false, message: 'No contact on this tag.' });
+    if (!humanCheck.allowReveal(code)) {
+      return res.status(429).json({ ok: false, message: 'This tag has been contacted many times in the last hour. Please try again later.' });
+    }
+    return res.json({ ok: true, contacts });
+  } catch (e) {
+    return res.status(500).json({ ok: false, message: 'Something went wrong. Please try again.' });
   }
 });
 
