@@ -700,6 +700,20 @@ app.get('/register/:tag_id', async (req, res) => {
   }
 });
 
+// Activate a tag exactly once. The tag row is flipped from inactive to active
+// with a guarded updateMany inside one transaction, and the profile is created
+// in the same transaction. A second "Activate" tap that arrives while the first
+// is still saving waits on the row lock, then finds isActive already true and
+// changes nothing (returns false). Nothing is half-saved if the profile fails.
+async function activateTagOnce(tagId, activateData, createProfile) {
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.tag.updateMany({ where: { tagId, isActive: false }, data: activateData });
+    if (!r || r.count === 0) return false;
+    await createProfile(tx);
+    return true;
+  }, { maxWait: 20000, timeout: 20000 });
+}
+
 app.post('/register/:tag_id', async (req, res) => {
   const tagId = req.params.tag_id;
   const chosenType = (req.body.chosen_type || '').trim() || null;
@@ -710,11 +724,17 @@ app.post('/register/:tag_id', async (req, res) => {
     errors,
     values: req.body,
   });
+  // Already-active tag (repeat tap, back button, second phone): just show it.
+  // Never re-render a registration form, which looked like the tag had
+  // switched to another mode.
+  const showActive = (id) => res.redirect(`/t/${id}`);
+  let tag = null;
+  let formType = null; // non-medical type whose form is on screen, for errors
 
   try {
-    const tag = await prisma.tag.findUnique({ where: { tagId } });
+    tag = await prisma.tag.findUnique({ where: { tagId } });
     if (!tag) return res.status(404).render('404');
-    if (tag.isActive) return renderErr({ _form: 'Tag already activated' });
+    if (tag.isActive) return showActive(tag.tagId);
 
     // Resolve the concrete type this activation targets. For a universal tag the
     // buyer's pick arrives as chosen_type; everything else uses the tag's own type.
@@ -739,6 +759,7 @@ app.post('/register/:tag_id', async (req, res) => {
     if (!tagTypes.isMedical(type)) {
       const def = tagTypes.getType(type);
       if (!def) return res.status(404).render('404');
+      formType = type;
       const { errors, data: clean, values } = tagTypes.validateProfile(type, req.body);
       if (Object.keys(errors).length > 0) {
         return res.render('types/register_generic', {
@@ -746,14 +767,15 @@ app.post('/register/:tag_id', async (req, res) => {
           tag_id: tagId, typeDef: def, chosenType, errors, values,
         });
       }
-      await prisma.tagProfile.create({
-        data: { tagId: tag.tagId, type, data: JSON.stringify(clean) },
-      });
       const ownerId = req.session.user ? req.session.user.id : null;
-      await prisma.tag.update({
-        where: { tagId: tag.tagId },
-        data: { isActive: true, activatedAt: new Date(), ...resolveData, ...(ownerId ? { ownerId } : {}) },
-      });
+      const activated = await activateTagOnce(
+        tag.tagId,
+        { isActive: true, activatedAt: new Date(), ...resolveData, ...(ownerId ? { ownerId } : {}) },
+        (tx) => tx.tagProfile.create({
+          data: { tagId: tag.tagId, type, data: JSON.stringify(clean) },
+        }),
+      );
+      if (!activated) return showActive(tag.tagId);
       req.flash('success', 'Your tag is active.');
       return res.redirect(`/t/${tag.tagId}`);
     }
@@ -792,46 +814,59 @@ app.post('/register/:tag_id', async (req, res) => {
 
     if (Object.keys(errors).length > 0) return renderErr(errors);
 
-    await prisma.medicalProfile.create({
-      data: {
-        tagId: tag.tagId,
-        name,
-        age: parseInt(age, 10),
-        mobilePrimary,
-        mobileSecondary: mobileSecondary || null,
-        parentName: (data.parent_name || '').trim() || null,
-        bloodGroup: bloodGroup || null,
-        address: (data.address || '').trim() || null,
-        latitude: toFloat(data.latitude),
-        longitude: toFloat(data.longitude),
-        email,
-        medicalConditions: (data.medical_conditions || '').trim() || null,
-        allergies: (data.allergies || '').trim() || null,
-        medications: (data.medications || '').trim() || null,
-        customMessage: (data.custom_message || '').trim() || null,
-        ownerWhatsapp: ownerWhatsapp || null,
-        photoUrl: (data.photo_url || '').trim() || null,
-        category: (data.category || '').trim() || null,
-        theme: (data.theme || 'classic').trim(),
-      },
-    });
-
     const ownerId = req.session.user ? req.session.user.id : null;
-    await prisma.tag.update({
-      where: { tagId: tag.tagId },
-      data: {
+    const activated = await activateTagOnce(
+      tag.tagId,
+      {
         isActive: true,
         activatedAt: new Date(),
         ...resolveData,
         ...(ownerId ? { ownerId } : {}),
       },
-    });
+      (tx) => tx.medicalProfile.create({
+        data: {
+          tagId: tag.tagId,
+          name,
+          age: parseInt(age, 10),
+          mobilePrimary,
+          mobileSecondary: mobileSecondary || null,
+          parentName: (data.parent_name || '').trim() || null,
+          bloodGroup: bloodGroup || null,
+          address: (data.address || '').trim() || null,
+          latitude: toFloat(data.latitude),
+          longitude: toFloat(data.longitude),
+          email,
+          medicalConditions: (data.medical_conditions || '').trim() || null,
+          allergies: (data.allergies || '').trim() || null,
+          medications: (data.medications || '').trim() || null,
+          customMessage: (data.custom_message || '').trim() || null,
+          ownerWhatsapp: ownerWhatsapp || null,
+          photoUrl: (data.photo_url || '').trim() || null,
+          category: (data.category || '').trim() || null,
+          theme: (data.theme || 'classic').trim(),
+        },
+      }),
+    );
+    if (!activated) return showActive(tag.tagId);
 
     req.flash('success', 'Your SafeTag is active. Save this page or share with family.');
     return res.redirect(`/emergency/${tagId}?activated=1`);
   } catch (e) {
     console.error(e);
-    renderErr({ _form: 'Server error' });
+    // If the tag is active now (an earlier tap finished), show it.
+    try {
+      const fresh = await prisma.tag.findUnique({ where: { tagId } });
+      if (fresh && fresh.isActive) return showActive(fresh.tagId);
+    } catch (_) { /* fall through to the error page below */ }
+    // Keep the person on the form they were filling in, not the medical one.
+    const def = formType ? tagTypes.getType(formType) : null;
+    if (def) {
+      return res.render('types/register_generic', {
+        title: `Set up your ${def.label}`, noIndex: true, tag_id: tagId, typeDef: def, chosenType,
+        errors: { _form: 'Could not save just now. Please tap Activate once more.' }, values: req.body,
+      });
+    }
+    renderErr({ _form: 'Could not save just now. Please tap Activate once more.' });
   }
 });
 

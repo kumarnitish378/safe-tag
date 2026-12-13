@@ -6,6 +6,8 @@ const app     = require('../../server');
 
 beforeEach(() => {
   prisma.tag.update.mockResolvedValue({});
+  prisma.tag.updateMany.mockReset();
+  prisma.tag.updateMany.mockResolvedValue({ count: 1 });
 });
 
 describe('Multi-type scan dispatch — GET /t/:code', () => {
@@ -85,7 +87,7 @@ describe('Generic registration — /register/:code', () => {
     expect(res.status).toBe(302);
     expect(res.headers.location).toBe('/t/petAA1234');
     expect(prisma.tagProfile.create).toHaveBeenCalled();
-    expect(prisma.tag.update).toHaveBeenCalledWith(
+    expect(prisma.tag.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ isActive: true }) })
     );
   });
@@ -148,7 +150,7 @@ describe('Universal tag — buyer chooses the type at activation', () => {
     expect(prisma.tagProfile.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ type: 'vcard' }) })
     );
-    expect(prisma.tag.update).toHaveBeenCalledWith(
+    expect(prisma.tag.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ isActive: true, resolvedType: 'vcard' }) })
     );
   });
@@ -163,7 +165,7 @@ describe('Universal tag — buyer chooses the type at activation', () => {
     expect(res.status).toBe(302);
     expect(res.headers.location).toMatch(/\/emergency\/uni123456/);
     expect(prisma.medicalProfile.create).toHaveBeenCalled();
-    expect(prisma.tag.update).toHaveBeenCalledWith(
+    expect(prisma.tag.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ resolvedType: 'medical' }) })
     );
   });
@@ -283,5 +285,72 @@ describe('Lost & Found contact buttons', () => {
   it('has no contact-button toggle at activation', () => {
     const f = tagTypes.getType('lostfound').fields.find(x => x.name === 'showContact');
     expect(f).toBeUndefined();
+  });
+});
+
+describe('Repeat "Activate" taps never change an activated tag', () => {
+  it('sends a repeat submit on an already-active car tag to its scan page', async () => {
+    prisma.tag.findUnique.mockResolvedValue({ tagId: 'carAA1234', tagType: 'vehicle', isActive: true });
+    prisma.tagProfile.create.mockClear();
+
+    const res = await request(app).post('/register/carAA1234').type('form')
+      .send({ name: 'Asha', vehicleNo: 'KA01AB1234', contact: '9876500000' });
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe('/t/carAA1234');
+    expect(prisma.tagProfile.create).not.toHaveBeenCalled();
+    expect(prisma.tag.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing when another tap activated the tag a moment earlier', async () => {
+    // Read before the first tap saved, so the tag still looks inactive here.
+    prisma.tag.findUnique.mockResolvedValue({ tagId: 'carAA1234', tagType: 'vehicle', isActive: false });
+    prisma.tag.updateMany.mockResolvedValue({ count: 0 }); // guarded flip found it active
+    prisma.tagProfile.create.mockClear();
+
+    const res = await request(app).post('/register/carAA1234').type('form')
+      .send({ name: 'Asha', vehicleNo: 'KA01AB1234', contact: '9876500000' });
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe('/t/carAA1234');
+    expect(prisma.tagProfile.create).not.toHaveBeenCalled();
+    expect(prisma.tag.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tagId: 'carAA1234', isActive: false } })
+    );
+  });
+
+  it('does not re-pick the type of a universal tag on a repeat tap', async () => {
+    prisma.tag.findUnique.mockResolvedValue({ tagId: 'uni123456', tagType: 'universal', resolvedType: 'pet', isActive: true });
+    prisma.tagProfile.create.mockClear();
+
+    const res = await request(app).post('/register/uni123456').type('form')
+      .send({ chosen_type: 'vcard', name: 'Other', phone: '9876543210' });
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe('/t/uni123456');
+    expect(prisma.tag.updateMany).not.toHaveBeenCalled();
+    expect(prisma.tagProfile.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps a car owner on the car form if saving fails, not the medical form', async () => {
+    prisma.tag.findUnique
+      .mockResolvedValueOnce({ tagId: 'carAA1234', tagType: 'vehicle', isActive: false })
+      .mockResolvedValueOnce({ tagId: 'carAA1234', tagType: 'vehicle', isActive: false });
+    prisma.tag.updateMany.mockRejectedValue(new Error('db down'));
+
+    const res = await request(app).post('/register/carAA1234').type('form')
+      .send({ name: 'Asha', vehicleNo: 'KA01AB1234', contact: '9876500000' });
+
+    expect(res.status).toBe(200);
+    expect(res.text).toMatch(/Car \/ Vehicle Owner/);
+    expect(res.text).toMatch(/tap Activate once more/);
+    expect(res.text).not.toMatch(/Activate My SafeTag/); // the medical form's button
+  });
+
+  it('puts the one-tap lock on the setup form', async () => {
+    prisma.tag.findUnique.mockResolvedValue({ tagId: 'carAA1234', tagType: 'vehicle', isActive: false });
+    const res = await request(app).get('/register/carAA1234');
+    expect(res.status).toBe(200);
+    expect(res.text).toMatch(/data-once/);
   });
 });

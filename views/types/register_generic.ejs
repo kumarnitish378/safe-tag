@@ -13,7 +13,7 @@
         <% if (typeDef.tagline) { %><p class="id-note mb-4"><%= typeDef.tagline %></p><% } %>
         <% if (errors._form) { %><div class="flash flash-error mb-3"><span class="material-symbols-outlined">error</span><span><%= errors._form %></span></div><% } %>
 
-        <form method="POST" action="<%= typeof formAction !== 'undefined' ? formAction : ('/register/' + tag_id) %>" class="ds-form">
+        <form method="POST" action="<%= typeof formAction !== 'undefined' ? formAction : ('/register/' + tag_id) %>" class="ds-form" data-once data-busy-label="<%= typeof submitLabel !== 'undefined' ? 'Saving, please wait...' : 'Activating, please wait...' %>">
           <%- include('../layout/_csrf') %>
           <% if (typeof chosenType !== 'undefined' && chosenType) { %><input type="hidden" name="chosen_type" value="<%= chosenType %>"><% } %>
 
@@ -62,6 +62,34 @@
     <p class="id-foot">Powered by SafeTag</p>
   </div>
 </div>
+
+<script>
+  // One tap is enough: lock the button and show progress so repeat taps on a
+  // slow connection don't send the form again.
+  (function(){
+    var forms = document.querySelectorAll('form[data-once]');
+    Array.prototype.forEach.call(forms, function(form){
+      form.addEventListener('submit', function(ev){
+        if (form.dataset.sending === '1') { ev.preventDefault(); return; }
+        form.dataset.sending = '1';
+        var btn = form.querySelector('button[type=submit]');
+        if (btn) {
+          btn.disabled = true;
+          btn.setAttribute('aria-busy', 'true');
+          btn.style.opacity = '.7';
+          btn.innerHTML = '<span class="material-symbols-outlined">hourglass_top</span> ' + (form.dataset.busyLabel || 'Saving, please wait...');
+        }
+      });
+      // Back button restores the page from cache: unlock it again.
+      window.addEventListener('pageshow', function(e){
+        if (!e.persisted) return;
+        form.dataset.sending = '';
+        var btn = form.querySelector('button[type=submit]');
+        if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.style.opacity = ''; }
+      });
+    });
+  })();
+</script>
 
 <style>
   /* Generic registration / edit form — design-system light scan page */
