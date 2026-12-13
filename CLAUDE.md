@@ -145,7 +145,7 @@ Clean single-page medical ID card layout. Key rules:
 - Header background: teal `#0D9488`
 - Card body: white
 - Patient name: **navy `#0A2342` with `!important`** — must have high contrast, never faded
-- Location/alert button label: **"🆘 Alert Emergency Contact via WhatsApp"** — not "Share My Location" (sounds like surveillance)
+- Location/alert button label: **"Alert Emergency Contact via WhatsApp"** with a Material Symbols icon — not "Share My Location" (sounds like surveillance)
 - Logo in header: **inline SVG price-tag icon** (`stroke="white"`) — NOT `<img>` (causes white box on teal)
 - No multi-theme swipe cards; no red alert bars
 - **Contact numbers = behind an "I'm not a robot" check (all finder pages)**: no finder page (medical `/emergency`, `/demo`, vehicle, lost & found, pet, vCard, catalog, social) contains the owner's number, not even base64. Buttons stay visible and carry `data-hc-field` + `data-hc-act` (call/sms/wa). A tap opens the check from `views/layout/_contact_gate.ejs`; only a passed check makes `POST /api/contact/:code` return the links, then the phone's calling / SMS / WhatsApp app opens. Check = Cloudflare Turnstile when Render env vars `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` are set, else a built-in signed sum question (`lib/humanCheck.js`). Limits: 20 reveals per tag per hour (`CONTACT_REVEALS_PER_TAG`), 30 per IP per 10 min. Location share and vCard save also go through `window.SafeTagContact.get()`. **Do NOT put numbers back into page HTML.**
@@ -159,6 +159,9 @@ Split-screen layout:
 - DO NOT revert to the card-on-dark-background layout
 
 ---
+
+## No Emojis (owner's rule, 13 Dec 2026)
+- No emoji characters anywhere in website or app text, labels, toasts or generated messages. Where an emoji would go, use an icon: a Material Symbols Outlined `<span class="material-symbols-outlined">name</span>` or an inline SVG.
 
 ## Security Rules
 - **NEVER commit `.env`** — it contains real SMTP credentials and session secret

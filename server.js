@@ -1270,7 +1270,7 @@ app.get('/profile/edit/:tag_id', requireUser, async (req, res) => {
         title: `Edit your ${def.label}`, noIndex: true,
         tag_id: tagId, typeDef: def, errors: {},
         values: JSON.parse(gp.data || '{}'),
-        formAction: `/profile/edit/${tagId}`, submitLabel: 'Save changes ✓',
+        formAction: `/profile/edit/${tagId}`, submitLabel: 'Save changes',
       });
     }
 
@@ -1306,7 +1306,7 @@ app.post('/profile/edit/:tag_id', requireUser, async (req, res) => {
         return res.render('types/register_generic', {
           title: `Edit your ${def.label}`, noIndex: true,
           tag_id: tagId, typeDef: def, errors, values,
-          formAction: `/profile/edit/${tagId}`, submitLabel: 'Save changes ✓',
+          formAction: `/profile/edit/${tagId}`, submitLabel: 'Save changes',
         });
       }
       await prisma.tagProfile.update({
