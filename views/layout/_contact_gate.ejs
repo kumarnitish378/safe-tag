@@ -206,7 +206,7 @@
           area.innerHTML = ''; setMsg(j.message || 'The check could not load. Please try again.'); return;
         }
         challenge = j;
-        var n = j.length === 4 ? 4 : 5;
+        var n = (j.length >= 4 && j.length <= 6) ? j.length : 6;
         area.innerHTML =
           '<form class="hc-q" id="hcForm" autocomplete="off">' +
             '<label for="hcAns">Type the ' + n + ' numbers you see</label>' +
@@ -231,7 +231,7 @@
   function sendAnswer() {
     var input = document.getElementById('hcAns');
     if (!challenge || !input) return;
-    var n = challenge.length === 4 ? 4 : 5;
+    var n = (challenge.length >= 4 && challenge.length <= 6) ? challenge.length : 6;
     var v = input.value.replace(/\D/g, '');
     if (v.length !== n) { setMsg('Please type all ' + n + ' numbers.'); return; }
     var proof = { challengeToken: challenge.token, answer: v };

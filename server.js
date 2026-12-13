@@ -631,7 +631,7 @@ app.get(CONTACT_CODE + '/challenge', challengeLimiter, async (req, res) => {
     if (code !== 'DEMO') {
       const tag = await prisma.tag.findUnique({ where: { tagId: code } });
       if (!tag || !tag.isActive) return res.status(404).json({ ok: false, message: 'Tag not found.' });
-      if (!tagTypes.isMedical(tagTypes.effectiveType(tag))) length = 5;
+      if (!tagTypes.isMedical(tagTypes.effectiveType(tag))) length = 6;
     }
     let bind = hcCookie(req);
     if (!bind) {

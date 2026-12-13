@@ -116,11 +116,11 @@ describe('POST /api/contact/:code', () => {
     expect(res.status).toBe(403);
   });
 
-  it('sends a picture with no answer in it: 5 numbers, 4 on medical tags', async () => {
+  it('sends a picture with no answer in it: 6 numbers, 4 on medical tags', async () => {
     genericTag('carAA1234', 'vehicle', { contact: NUM });
     const agent = request.agent(app);
     const r = await agent.get('/api/contact/carAA1234/challenge');
-    expect(r.body.length).toBe(5);
+    expect(r.body.length).toBe(6);
     expect(r.body.question).toBeUndefined();
     expect(r.headers['set-cookie'].join(';')).toMatch(/st_hc=.*HttpOnly/i);
     const svg = Buffer.from(r.body.image.split(',')[1], 'base64').toString();
@@ -222,7 +222,7 @@ describe('With Cloudflare keys set: picture code AND Cloudflare are both needed'
   it('still gives a picture, and the page asks for both', async () => {
     const r = await request(app).get('/api/contact/carAA1234/challenge');
     expect(r.status).toBe(200);
-    expect(r.body.length).toBe(5);
+    expect(r.body.length).toBe(6);
     expect(humanCheck.clientConfig()).toEqual({ mode: 'turnstile', siteKey: 'site-key-test' });
   });
 
@@ -254,5 +254,34 @@ describe('With Cloudflare keys set: picture code AND Cloudflare are both needed'
     const res = await agent.post('/api/contact/carAA1234').send({ ...proof, answer: '00000', turnstileToken: 'cf-ok' });
     expect(res.status).toBe(403);
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('harder picture code', () => {
+  it('uses 6 numbers from all ten digits, 4 on medical, and draws a fresh picture each time', () => {
+    const seen = new Set();
+    const images = new Set();
+    for (let i = 0; i < 60; i++) {
+      const c = humanCheck.newChallenge('carAA1234', 'b', 6);
+      const a = humanCheck._lastAnswerForTests();
+      expect(a).toMatch(/^\d{6}$/);
+      a.split('').forEach(d => seen.add(d));
+      images.add(c.image);
+      const svg = Buffer.from(c.image.split(',')[1], 'base64').toString();
+      expect(svg).not.toMatch(/<text|font|<g [^>]*transform/i);
+    }
+    expect(seen.has('0') && seen.has('1')).toBe(true);
+    expect(images.size).toBe(60);
+    humanCheck.newChallenge('medAA1234', 'b', 4);
+    expect(humanCheck._lastAnswerForTests()).toMatch(/^\d{4}$/);
+  });
+  it('accepts a 6-number answer that starts with 0', () => {
+    let token, answer;
+    for (let i = 0; i < 400 && !(answer || '').startsWith('0'); i++) {
+      ({ token } = humanCheck.newChallenge('carAA1234', 'b', 6));
+      answer = humanCheck._lastAnswerForTests();
+    }
+    expect(answer.startsWith('0')).toBe(true);
+    expect(humanCheck.checkChallenge('carAA1234', token, answer, 'b')).toBe(true);
   });
 });
