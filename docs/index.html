@@ -259,6 +259,17 @@
     .biz-price{font-family:'Sora';font-weight:700;color:var(--navy)}
     .biz-price span{display:block;font-family:inherit;font-weight:400;font-size:.9rem;color:var(--muted)}
     @media(max-width:720px){.biz{grid-template-columns:1fr}}
+    /* enquiry box (opened by the society / brand buttons) */
+    .enq{border:0;border-radius:20px;padding:0;max-width:420px;width:calc(100% - 2rem);box-shadow:0 30px 60px rgba(11,31,58,.3)}
+    .enq::backdrop{background:rgba(11,31,58,.55)}
+    .enq-in{padding:1.5rem 1.4rem 1.3rem;position:relative}
+    .enq h3{font-family:'Sora';color:var(--navy);font-size:1.2rem;margin:0 2rem .4rem 0}
+    .enq p{color:var(--muted);font-size:.95rem;margin:0 0 1rem}
+    .enq-mail{display:block;font-family:'Sora';font-weight:700;color:var(--teal-d);font-size:1.1rem;margin-bottom:1rem;word-break:break-all}
+    .enq-acts{display:grid;gap:.6rem}
+    .enq-acts .btn,.enq-acts .btn-ghost{justify-content:center;width:100%}
+    .enq-x{position:absolute;top:.8rem;right:.8rem;background:none;border:0;cursor:pointer;color:var(--muted);font-size:1.5rem;line-height:1}
+    .enq-note{font-size:.85rem;color:var(--muted);margin:.8rem 0 0;min-height:1.2em}
     /* faq */
     details{border:1px solid var(--line);border-radius:14px;padding:0 1.2rem;margin-bottom:.75rem;background:#fff}
     summary{cursor:pointer;font-weight:700;font-family:'Sora';color:var(--navy);padding:1.1rem 0;list-style:none;
@@ -496,7 +507,7 @@
       </div>
       <div class="biz-foot">
         <div class="biz-price">Rs 149 per car sticker</div>
-        <a class="btn" href="mailto:contact@sftg.in?subject=Car%20stickers%20for%20our%20society">Get stickers for your society →</a>
+        <a class="btn" href="mailto:contact@sftg.in?subject=Car%20stickers%20for%20our%20society" data-enquiry="Car stickers for our society" data-enquiry-title="Get car stickers for your society" data-enquiry-body="Society name:%0D%0ACity:%0D%0ANumber of cars:%0D%0AYour name and phone:">Get stickers for your society →</a>
       </div>
     </div>
   </section>
@@ -515,7 +526,7 @@
       </div>
       <div class="biz-foot">
         <div class="biz-price">Rs 10 per code, GST extra<span>500 free codes for a pilot on one model</span></div>
-        <a class="btn" href="mailto:contact@sftg.in?subject=Free%20SafeTag%20pilot%20for%20our%20brand">Start a free pilot →</a>
+        <a class="btn" href="mailto:contact@sftg.in?subject=Free%20SafeTag%20pilot%20for%20our%20brand" data-enquiry="Free SafeTag pilot for our brand" data-enquiry-title="Start a free pilot" data-enquiry-body="Brand name:%0D%0AProduct for the pilot:%0D%0AYour name and phone:">Start a free pilot →</a>
         <a class="btn-ghost" href="demo/lost-bag.html">See what a finder sees</a>
       </div>
     </div>
@@ -629,7 +640,56 @@
     </div>
   </footer>
 
+  <!-- Enquiry box: a plain mailto does nothing on phones with no mail app set up
+       (and inside Instagram/LinkedIn browsers), so the society and brand buttons
+       open this box with the address and three ways to write to us. -->
+  <dialog class="enq" id="enquiry" aria-labelledby="enqTitle">
+    <div class="enq-in">
+      <button type="button" class="enq-x" data-enq-close aria-label="Close">&times;</button>
+      <h3 id="enqTitle">Write to us</h3>
+      <p>Send us a short email and we will reply within a day.</p>
+      <a class="enq-mail" id="enqAddr" href="mailto:contact@sftg.in">contact@sftg.in</a>
+      <div class="enq-acts">
+        <a class="btn" id="enqGmail" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=contact@sftg.in" target="_blank" rel="noopener">Write in Gmail</a>
+        <a class="btn-ghost" id="enqApp" href="mailto:contact@sftg.in">Open my email app</a>
+        <button type="button" class="btn-ghost" id="enqCopy">Copy email address</button>
+      </div>
+      <p class="enq-note" id="enqNote" aria-live="polite"></p>
+    </div>
+  </dialog>
+
   <script>
+    // Enquiry buttons (societies, brands) -> enquiry box
+    (function(){
+      var box = document.getElementById('enquiry');
+      if(!box || typeof box.showModal !== 'function') return; // old browser: keep the plain mailto
+      var ADDR = 'contact@sftg.in';
+      var note = document.getElementById('enqNote');
+      function q(v){ return encodeURIComponent(v || ''); }
+      document.querySelectorAll('[data-enquiry]').forEach(function(btn){
+        btn.addEventListener('click', function(e){
+          e.preventDefault();
+          var subject = btn.getAttribute('data-enquiry');
+          var body = decodeURIComponent((btn.getAttribute('data-enquiry-body') || '').replace(/%0D%0A/g, '%0A'));
+          document.getElementById('enqTitle').textContent = btn.getAttribute('data-enquiry-title') || 'Write to us';
+          var mailto = 'mailto:' + ADDR + '?subject=' + q(subject) + (body ? '&body=' + q(body) : '');
+          document.getElementById('enqApp').href = mailto;
+          document.getElementById('enqAddr').href = mailto;
+          document.getElementById('enqGmail').href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + ADDR + '&su=' + q(subject) + (body ? '&body=' + q(body) : '');
+          note.textContent = '';
+          box.showModal();
+        });
+      });
+      document.getElementById('enqCopy').addEventListener('click', function(){
+        function done(){ note.textContent = 'Copied ' + ADDR; }
+        if(navigator.clipboard && window.isSecureContext){
+          navigator.clipboard.writeText(ADDR).then(done, function(){ note.textContent = 'Our email: ' + ADDR; });
+        } else { note.textContent = 'Our email: ' + ADDR; }
+      });
+      box.querySelector('[data-enq-close]').addEventListener('click', function(){ box.close(); });
+      box.addEventListener('click', function(e){ if(e.target === box) box.close(); });
+    })();
+
     // Scroll reveal
     (function(){
       var els = document.querySelectorAll('.rv');
