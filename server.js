@@ -45,6 +45,7 @@ const {
 } = require('./lib/helpers');
 
 const tagTypes = require('./lib/tagTypes');
+const { buildStickerPdf } = require('./lib/stickerPdf');
 
 const app = express();
 
@@ -2046,6 +2047,42 @@ app.get('/manufacturer/batch/:id/csv', requireManufacturer, async (req, res) => 
     return res.send(header + body);
   } catch (e) {
     res.status(500).send('Error generating CSV');
+  }
+});
+
+// Print-ready sticker PDF for a batch: the batch owner's codes only.
+// ?layout=a4 (default, 8 per A4 sheet) or ?layout=single (one per page, bleed + crop marks).
+app.get('/manufacturer/batch/:id/stickers.pdf', requireManufacturer, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const batch = await prisma.tagBatch.findFirst({
+      where: { id, manufacturerId: req.session.manufacturer.id },
+    });
+    if (!batch) return res.status(404).render('404');
+    const tags = await prisma.tag.findMany({
+      where: { batchId: id }, orderBy: { createdAt: 'asc' }, select: { tagId: true },
+    });
+    if (batch.paymentStatus !== 'paid' || tags.length === 0) {
+      req.flash('error', 'Complete payment before downloading stickers.');
+      return res.redirect(`/manufacturer/batch/${id}/pay`);
+    }
+
+    const layout = req.query.layout === 'single' ? 'single' : 'a4';
+    const doc = buildStickerPdf({
+      links: tags.map(t => `${BASE_URL}/t/${t.tagId}`),
+      tagType: batch.tagType,
+      layout,
+      title: `SafeTag stickers, batch ${batch.id}`,
+    });
+    const safeName = batch.batchName.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60);
+    const fname = `safetag-stickers-batch-${id}-${safeName}-${layout === 'single' ? 'one-per-page' : 'A4-8up'}.pdf`;
+    res.set('Content-Type', 'application/pdf');
+    res.set('Content-Disposition', `attachment; filename="${fname}"`);
+    doc.on('error', () => { if (!res.headersSent) res.status(500); res.end(); });
+    return doc.pipe(res);
+  } catch (e) {
+    console.error('[stickers.pdf]', e.message);
+    return res.status(500).send('Error generating sticker PDF');
   }
 });
 

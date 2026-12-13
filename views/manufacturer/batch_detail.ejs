@@ -20,9 +20,19 @@
         </p>
       </div>
       <% if (batch.payment_status === 'paid') { %>
+        <div class="flex items-start gap-2 flex-wrap">
         <a class="btn" style="padding:.6rem 1.25rem;font-size:.9rem;box-shadow:none" href="/manufacturer/batch/<%= batch.id %>/csv">
           <span class="material-symbols-outlined" style="color:#fff;font-size:1.15em">download</span>Download CSV
         </a>
+        <% if (tags.length > 0) { %>
+        <div class="flex flex-col items-end gap-1">
+          <a class="btn" style="padding:.6rem 1.25rem;font-size:.9rem;box-shadow:none" href="/manufacturer/batch/<%= batch.id %>/stickers.pdf" title="Print-ready stickers, 100 x 70 mm, 8 per A4 sheet. Print at 100% (Actual size).">
+            <span class="material-symbols-outlined" style="color:#fff;font-size:1.15em">print</span>Download sticker PDF
+          </a>
+          <a class="text-xs font-semibold" style="color:var(--teal-d)" href="/manufacturer/batch/<%= batch.id %>/stickers.pdf?layout=single">One per page (for print shops)</a>
+        </div>
+        <% } %>
+        </div>
       <% } else { %>
         <a class="btn" style="padding:.6rem 1.25rem;font-size:.9rem;box-shadow:none" href="/manufacturer/batch/<%= batch.id %>/pay">Complete Payment →</a>
       <% } %>
