@@ -9,7 +9,7 @@ SafeTag is a Node.js/Express + EJS SSR app for emergency QR+NFC identity tags so
 
 - **Live URL**: https://safe-tag.onrender.com
 - **Domain**: sftg.in (purchased, not yet connected — Cloudflare Worker proxy ready, pending deployment)
-- **Admin email**: support@safe-tag.in
+- **Admin email**: contact@sftg.in
 - **Trademark**: SAFETAG applied/refused in India Class 9 (electrical accessories) — clear to use for emergency identity tags
 
 ---
@@ -98,7 +98,7 @@ DUMMY_PAYMENT=true
 BASE_URL=http://localhost:3000
 SMTP_USER=your@gmail.com
 SMTP_PASS=<gmail app password>
-ADMIN_EMAIL=nitish.ns378@gmail.com
+ADMIN_EMAIL=contact@sftg.in
 ```
 
 ---
@@ -231,7 +231,7 @@ Split-screen layout:
 - All `sendMail` calls are wrapped in `Promise.race` with a 10s timeout to prevent route hanging
 - nodemailer options include `connectionTimeout`, `greetingTimeout`, `socketTimeout` to fail fast
 - Emails use HTML templates with inline CSS (no external stylesheets — email clients strip them)
-- `ADMIN_EMAIL` fallback: `nitish.ns378@gmail.com`
+- `ADMIN_EMAIL` fallback: `contact@sftg.in`
 
 ---
 
@@ -246,7 +246,7 @@ Split-screen layout:
 | `SMTP_PORT` | `587` |
 | `SMTP_USER` | Gmail address |
 | `SMTP_PASS` | Gmail App Password |
-| `ADMIN_EMAIL` | `nitish.ns378@gmail.com` |
+| `ADMIN_EMAIL` | `contact@sftg.in` |
 | `SECURE_COOKIES` | `true` |
 
 ---

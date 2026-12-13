@@ -1575,7 +1575,7 @@ app.post('/manufacturer/logout', (req, res) => {
 
 app.post('/manufacturer/request-approval', authLimiter, requireManufacturer, async (req, res) => {
   const mfr = req.session.manufacturer;
-  const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'nitish.ns378@gmail.com';
+  const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'contact@sftg.in';
   const SMTP_USER = process.env.SMTP_USER || '';
   const SMTP_PASS = process.env.SMTP_PASS || '';
 

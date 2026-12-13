@@ -728,7 +728,6 @@
       }
 
       // --- discover images in docs/hero/ ---
-      var GH = { owner: 'kumarnitish378', repo: 'safe-tag', path: 'docs/hero' };
       var EXT = /\.(jpe?g|png|webp|gif|avif)$/i;
       function natSort(a, b){ return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); }
       function useNames(names){
@@ -743,13 +742,7 @@
       fetch('hero/manifest.json?t=' + Date.now())
         .then(function(r){ return r.ok ? r.json() : Promise.reject(); })
         .then(function(data){ useNames(Array.isArray(data) ? data : (data && data.images)); })
-        .catch(function(){
-          // 2) fallback for the live site: list committed files via the GitHub API.
-          fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo + '/contents/' + GH.path, { headers:{ 'Accept':'application/vnd.github+json' } })
-            .then(function(r){ return r.ok ? r.json() : Promise.reject(); })
-            .then(function(list){ if(Array.isArray(list)) useNames(list.filter(function(f){ return f && f.type === 'file'; }).map(function(f){ return f.name; })); })
-            .catch(function(){ /* keep the HTML fallback slides */ });
-        });
+        .catch(function(){ /* keep the HTML fallback slides */ });
     })();
   </script>
 
