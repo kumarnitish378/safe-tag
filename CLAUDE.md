@@ -203,6 +203,13 @@ Split-screen layout:
 4. Both paths redirect to batch detail page with success flash
 5. Tags are **never** generated before payment is confirmed
 
+### Coupons (manufacturer batches)
+- Admin creates codes at `/admin/coupons`: code (3–32 of A–Z, 0–9, `-`), percent off (1–100), optional max uses; can switch a code off/on.
+- Batch form has an optional coupon box; `GET /manufacturer/coupon/check` gives the live price (rate-limited).
+- **100% coupon** → one use is claimed atomically (`claimCouponUse`), the batch is created as `paid` with `paidAmount: 0`, tags are generated at once and Razorpay is skipped. This is the only path where tags exist without a Razorpay payment.
+- **Part coupon** → pending batch at the discounted price (never below ₹1, Razorpay's minimum); the use is counted in `pay-verify`.
+- Batches store `couponCode` + `discountAmount` (paise).
+
 ### Pricing tiers
 | Quantity | Rate |
 |---|---|

@@ -62,6 +62,15 @@
         <input class="input" name="batch_name" required maxlength="120" value="<%= values.batch_name || '' %>" placeholder="e.g. Batch-Jan-2025-Keychains" />
       </div>
 
+      <div>
+        <label class="label">Coupon code <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+        <div style="display:flex;gap:.5rem">
+          <input id="coupon" class="input" name="coupon_code" maxlength="32" value="<%= values.coupon_code || '' %>" placeholder="e.g. CAR100" style="text-transform:uppercase" autocomplete="off" />
+          <button type="button" id="couponApply" class="btn-ghost" style="white-space:nowrap">Apply</button>
+        </div>
+        <p id="couponMsg" class="text-xs mt-1" style="color:var(--muted)"></p>
+      </div>
+
       <!-- Live price display -->
       <div class="p-4 flex items-center justify-between" style="background:#e6fbf7;border:1px solid var(--teal);border-radius:14px">
         <div>
@@ -73,8 +82,8 @@
         </div>
       </div>
 
-      <button class="btn w-full" style="justify-content:center">Proceed to Payment →</button>
-      <p class="text-xs text-center" style="color:var(--muted)">Secure payment via Razorpay. Tags are generated immediately after payment.</p>
+      <button id="submitBtn" class="btn w-full" style="justify-content:center">Proceed to Payment →</button>
+      <p class="text-xs text-center" style="color:var(--muted)">Secure payment via Razorpay. Tags are generated immediately after payment (or straight away with a 100% coupon).</p>
     </form>
 </section>
 
@@ -101,18 +110,61 @@
     tiers[idx].classList.add('bg-teal-50', 'font-semibold');
   }
 
+  const couponInput = document.getElementById('coupon');
+  const couponMsg = document.getElementById('couponMsg');
+  const submitBtn = document.getElementById('submitBtn');
+  let applied = null; // last server answer for a valid coupon
+
+  function rupees(paise) {
+    return '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  }
+
   function update() {
     const qty = parseInt(qtyInput.value, 10) || 0;
     if (qty < 1) { priceDisplay.textContent = '—'; breakdown.textContent = ''; return; }
     const { rate, total } = calcPrice(qty);
     const rateStr = rate === 1.5 ? '₹1.50' : `₹${rate}`;
-    priceDisplay.textContent = '₹' + total.toLocaleString('en-IN');
     breakdown.textContent = `${qty.toLocaleString('en-IN')} tags × ${rateStr}`;
+    if (applied && applied.qty === qty) {
+      priceDisplay.textContent = rupees(applied.total_paise);
+      breakdown.textContent += ` − ${applied.percent_off}% (${applied.code})`;
+      submitBtn.textContent = applied.total_paise === 0 ? 'Generate tags free →' : 'Proceed to Payment →';
+    } else {
+      priceDisplay.textContent = '₹' + total.toLocaleString('en-IN');
+      submitBtn.textContent = 'Proceed to Payment →';
+    }
     highlightTier(qty);
   }
 
-  qtyInput.addEventListener('input', update);
+  async function checkCoupon() {
+    const code = couponInput.value.trim();
+    const qty = parseInt(qtyInput.value, 10) || 0;
+    applied = null;
+    if (!code) { couponMsg.textContent = ''; update(); return; }
+    try {
+      const r = await fetch(`/manufacturer/coupon/check?code=${encodeURIComponent(code)}&quantity=${qty}`,
+                            { headers: { Accept: 'application/json' } });
+      const d = await r.json();
+      if (d.valid) {
+        applied = Object.assign({ qty }, d);
+        couponMsg.style.color = 'var(--teal-d)';
+        couponMsg.textContent = `${d.code}: ${d.percent_off}% off — you save ${rupees(d.discount_paise)}.`;
+      } else {
+        couponMsg.style.color = '#b91c1c';
+        couponMsg.textContent = d.error || 'Coupon not valid.';
+      }
+    } catch (e) {
+      couponMsg.style.color = '#b91c1c';
+      couponMsg.textContent = 'Could not check the coupon. It will be checked again when you submit.';
+    }
+    update();
+  }
+
+  qtyInput.addEventListener('input', () => { if (applied) checkCoupon(); else update(); });
+  document.getElementById('couponApply').addEventListener('click', checkCoupon);
+  couponInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); checkCoupon(); } });
   update();
+  if (couponInput.value.trim()) checkCoupon();
 })();
 </script>
 
