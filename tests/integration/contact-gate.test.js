@@ -6,6 +6,7 @@ const request = require('supertest');
 const prisma = require('../../lib/db');
 const app = require('../../server');
 const humanCheck = require('../../lib/humanCheck');
+const sliderPuzzle = require('../../lib/sliderPuzzle');
 
 const NUM = '9876500000';
 const B64 = Buffer.from(NUM).toString('base64');
@@ -18,9 +19,30 @@ async function solve(code, agent = request.agent(app)) {
   expect(r.status).toBe(200);
   return { agent, proof: { challengeToken: r.body.token, answer: humanCheck._lastAnswerForTests() } };
 }
+// A finger drag: starts slow, speeds up, slows down near the gap.
+function humanPath(gap) {
+  const path = [];
+  let t = 0;
+  for (let i = 0; i <= 30; i++) {
+    const f = i / 30;
+    const ease = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+    path.push([t, Math.round(gap * ease * 10) / 10]);
+    t += 16 + (i % 3) * 7;
+  }
+  return path;
+}
+async function solvePuzzle(agent, code, puzzle, opts = {}) {
+  const gap = sliderPuzzle._lastGapForTests();
+  const x = opts.x !== undefined ? opts.x : gap;
+  const path = opts.path || humanPath(x);
+  return agent.post(`/api/contact/${code}/puzzle`).send({ puzzleToken: puzzle.token, x, path, ...(opts.extra || {}) });
+}
+// Numbers step, then (for non-medical tags) the slide puzzle.
 async function reveal(code, extra = {}) {
   const { agent, proof } = await solve(code);
-  return agent.post(`/api/contact/${code}`).send({ ...proof, ...extra });
+  const first = await agent.post(`/api/contact/${code}`).send({ ...proof, ...extra });
+  if (first.status !== 200 || !first.body.puzzle) return first;
+  return solvePuzzle(agent, code, first.body.puzzle);
 }
 
 function genericTag(code, type, data) {
@@ -31,6 +53,8 @@ function genericTag(code, type, data) {
 beforeEach(() => {
   humanCheck._resetForTests();
   humanCheck._setMinSolveMs(0);
+  sliderPuzzle._resetForTests();
+  sliderPuzzle._setTimingForTests(0, 0);
   prisma.tag.update.mockResolvedValue({});
 });
 
@@ -283,5 +307,150 @@ describe('harder picture code', () => {
     }
     expect(answer.startsWith('0')).toBe(true);
     expect(humanCheck.checkChallenge('carAA1234', token, answer, 'b')).toBe(true);
+  });
+});
+
+describe('Second layer: slide the piece into the gap', () => {
+  async function toPuzzle(code = 'carAA1234') {
+    const { agent, proof } = await solve(code);
+    const first = await agent.post(`/api/contact/${code}`).send(proof);
+    return { agent, first };
+  }
+
+  it('non-medical tags get a puzzle after the numbers, with no number and no gap in it', async () => {
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+    const { first } = await toPuzzle();
+    expect(first.status).toBe(200);
+    expect(first.body.contacts).toBeUndefined();
+    const p = first.body.puzzle;
+    expect(p.bg).toMatch(/^data:image\/png;base64,/);
+    expect(p.piece).toMatch(/^data:image\/png;base64,/);
+    expect(p.w).toBe(280);
+    const text = JSON.stringify(first.body);
+    expect(text).not.toContain(NUM);
+    expect(p.x).toBeUndefined();
+    expect(p.gap).toBeUndefined();
+    expect(p.token.split('.').some(part => part === String(sliderPuzzle._lastGapForTests()))).toBe(false);
+  });
+
+  it.each([['lostfound', 'bagAA1234'], ['pet', 'petAA1234'], ['vcard', 'crdAA1234'], ['catalog', 'catAA1234'], ['social', 'socAA1234']])(
+    '%s tags also need the puzzle', async (type, code) => {
+      genericTag(code, type, { contact: NUM, phone: NUM, whatsapp: NUM });
+      const { first } = await toPuzzle(code);
+      expect(first.body.puzzle).toBeDefined();
+      expect(first.body.contacts).toBeUndefined();
+    });
+
+  it('medical and demo pages skip the puzzle (quick for emergencies)', async () => {
+    prisma.tag.findUnique.mockResolvedValue({
+      tagId: 'medAA1234', tagType: 'medical', isActive: true,
+      profile: { mobilePrimary: NUM, mobileSecondary: null, ownerWhatsapp: null },
+    });
+    const { first } = await toPuzzle('medAA1234');
+    expect(first.body.puzzle).toBeUndefined();
+    expect(first.body.contacts.primary.call).toBe(`tel:+91${NUM}`);
+  });
+
+  it('gives the links when the piece lands in the gap with a human-like drag', async () => {
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+    const { agent, first } = await toPuzzle();
+    const res = await solvePuzzle(agent, 'carAA1234', first.body.puzzle, { x: sliderPuzzle._lastGapForTests() + 3 });
+    expect(res.status).toBe(200);
+    expect(res.body.contacts.contact.call).toBe(`tel:+91${NUM}`);
+  });
+
+  it('a miss gives a new puzzle, and after 3 misses the finder starts again', async () => {
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+    const { agent, first } = await toPuzzle();
+    let puzzle = first.body.puzzle;
+    for (let i = 1; i < sliderPuzzle.MAX_TRIES; i++) {
+      const gap = sliderPuzzle._lastGapForTests();
+      const r = await solvePuzzle(agent, 'carAA1234', puzzle, { x: gap > 140 ? gap - 40 : gap + 40 });
+      expect(r.status).toBe(403);
+      expect(r.body.puzzle).toBeDefined();
+      expect(JSON.stringify(r.body)).not.toContain(NUM);
+      puzzle = r.body.puzzle;
+    }
+    const gap = sliderPuzzle._lastGapForTests();
+    const last = await solvePuzzle(agent, 'carAA1234', puzzle, { x: gap > 140 ? gap - 40 : gap + 40 });
+    expect(last.status).toBe(403);
+    expect(last.body.restart).toBe(true);
+    expect(last.body.puzzle).toBeUndefined();
+  });
+
+  it('refuses an even, straight-line drag (script-like)', async () => {
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+    const { agent, first } = await toPuzzle();
+    const gap = sliderPuzzle._lastGapForTests();
+    const path = [];
+    for (let i = 0; i <= 20; i++) path.push([i * 20, Math.round((gap * i / 20) * 10) / 10]);
+    const res = await solvePuzzle(agent, 'carAA1234', first.body.puzzle, { path });
+    expect(res.status).toBe(403);
+  });
+
+  it('refuses a jump with no drag, and an instant drag', async () => {
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+    let { agent, first } = await toPuzzle();
+    const gap = sliderPuzzle._lastGapForTests();
+    let res = await solvePuzzle(agent, 'carAA1234', first.body.puzzle, { path: [[0, 0], [5, gap]] });
+    expect(res.status).toBe(403);
+    sliderPuzzle._setTimingForTests(350, 0);
+    ({ agent, first } = await toPuzzle());
+    const fast = humanPath(sliderPuzzle._lastGapForTests()).map(([t, x]) => [Math.round(t / 4), x]);
+    res = await solvePuzzle(agent, 'carAA1234', first.body.puzzle, { path: fast });
+    expect(res.status).toBe(403);
+  });
+
+  it('a puzzle can be used only once', async () => {
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+    const { agent, first } = await toPuzzle();
+    expect((await solvePuzzle(agent, 'carAA1234', first.body.puzzle)).status).toBe(200);
+    const again = await solvePuzzle(agent, 'carAA1234', first.body.puzzle);
+    expect(again.status).toBe(403);
+    expect(again.body.contacts).toBeUndefined();
+  });
+
+  it('refuses a puzzle from another browser or for another tag', async () => {
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+    const { first } = await toPuzzle();
+    const gap = sliderPuzzle._lastGapForTests();
+    const other = await request(app).post('/api/contact/carAA1234/puzzle')
+      .send({ puzzleToken: first.body.puzzle.token, x: gap, path: humanPath(gap) });
+    expect(other.status).toBe(403);
+    expect(other.body.contacts).toBeUndefined();
+
+    const b = await toPuzzle();
+    genericTag('bagAA1234', 'lostfound', { contact: NUM });
+    const g2 = sliderPuzzle._lastGapForTests();
+    const wrongTag = await b.agent.post('/api/contact/bagAA1234/puzzle')
+      .send({ puzzleToken: b.first.body.puzzle.token, x: g2, path: humanPath(g2) });
+    expect(wrongTag.status).toBe(403);
+    expect(wrongTag.body.contacts).toBeUndefined();
+  });
+
+  it('refuses an answer sent too soon after the puzzle appears', async () => {
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+    sliderPuzzle._setTimingForTests(0, 60 * 1000);
+    const { agent, first } = await toPuzzle();
+    const res = await solvePuzzle(agent, 'carAA1234', first.body.puzzle);
+    expect(res.status).toBe(403);
+  });
+
+  it('cannot get a puzzle without passing the numbers first', async () => {
+    genericTag('carAA1234', 'vehicle', { contact: NUM });
+    const res = await request(app).post('/api/contact/carAA1234/puzzle').send({ puzzleToken: 'x', x: 10, path: [] });
+    expect(res.status).toBe(403);
+    expect(res.body.puzzle).toBeUndefined();
+  });
+
+  it('draws the gap in a new place on new pictures', () => {
+    const gaps = new Set(), bgs = new Set();
+    for (let i = 0; i < 25; i++) {
+      const p = sliderPuzzle.newPuzzle('carAA1234', 'b', 1);
+      gaps.add(sliderPuzzle._lastGapForTests() + ':' + p.y);
+      bgs.add(p.bg);
+    }
+    expect(gaps.size).toBeGreaterThan(18);
+    expect(bgs.size).toBe(25);
   });
 });

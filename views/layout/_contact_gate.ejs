@@ -46,6 +46,18 @@
   .hc-ts{margin-top:.6rem}
   .hc-go{margin-top:.6rem}
   .hc-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .hc-pz{display:flex;flex-direction:column;gap:.6rem;align-items:stretch;user-select:none;-webkit-user-select:none}
+  .hc-pz-lbl{font-weight:700;color:#0A2342;font-size:1rem}
+  .hc-pz-stage{position:relative;width:100%;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;line-height:0}
+  .hc-pz-stage img{display:block;width:100%;height:auto;-webkit-user-drag:none;user-select:none}
+  .hc-pz-piece{position:absolute;top:0;left:0;filter:drop-shadow(0 2px 4px rgba(10,35,66,.55));touch-action:none;cursor:grab}
+  .hc-pz-track{position:relative;height:48px;border-radius:999px;background:#e2e8f0;touch-action:none;overflow:hidden}
+  .hc-pz-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#ccfbf1;border-radius:999px}
+  .hc-pz-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.85rem;color:#5b6b7f;pointer-events:none;padding-left:2.5rem}
+  .hc-pz-knob{position:absolute;left:0;top:2px;width:44px;height:44px;border-radius:999px;border:0;background:#0D9488;color:#fff;cursor:grab;
+    display:flex;align-items:center;justify-content:center;touch-action:none;box-shadow:0 2px 6px rgba(10,35,66,.3)}
+  .hc-pz-knob:active,.hc-pz-piece:active{cursor:grabbing}
+  .hc-pz.busy{opacity:.6;pointer-events:none}
 </style>
 
 <div class="hc-overlay" id="hcOverlay" role="dialog" aria-modal="true" aria-labelledby="hcTitle">
@@ -139,16 +151,8 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
     }).then(function (res) {
-      if (res.status === 200 && res.j.ok && res.j.contacts) {
-        contacts = res.j.contacts;
-        applyLinks();
-        var cbs = waiting; waiting = [];
-        showVerified();
-        var got = contacts;
-        cbs.forEach(function (cb) { try { cb(got); } catch (e) {} });
-        contacts = null; // one check = one use; the next tap asks again
-        return;
-      }
+      if (handleOk(res)) return;
+      if (res.status === 200 && res.j.ok && res.j.puzzle) { setMsg(''); showPuzzle(res.j.puzzle); return; }
       setMsg(res.j.message || 'The check did not pass. Please try again.');
       if (res.status === 403) restartCheck();
     }).catch(function () {
@@ -157,7 +161,133 @@
     });
   }
 
+  function handleOk(res) {
+    if (!(res.status === 200 && res.j.ok && res.j.contacts)) return false;
+    contacts = res.j.contacts;
+    applyLinks();
+    var cbs = waiting; waiting = [];
+    showVerified();
+    var got = contacts;
+    cbs.forEach(function (cb) { try { cb(got); } catch (e) {} });
+    contacts = null; // one check = one use; the next tap asks again
+    return true;
+  }
+
+  // ---- Step 2 (non-medical tags): slide the piece into the gap ---------------
+  // Works with a finger or a mouse. The drag path (time, position) goes to the
+  // server, which also checks that the piece landed in the gap.
+  var PNG = /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/;
+  function num(v, lo, hi) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }
+  function showPuzzle(p) {
+    if (!p || !PNG.test(p.bg || '') || !PNG.test(p.piece || '') || !num(p.w, 100, 600) || !num(p.h, 60, 400) ||
+        !num(p.size, 20, 120) || !num(p.y, 0, 400) || typeof p.token !== 'string') {
+      setMsg('The check could not load. Please try again.'); return;
+    }
+    sub.textContent = 'One more step: slide the piece into the gap in the picture.';
+    body.innerHTML =
+      '<div class="hc-pz" id="hcPz">' +
+        '<div class="hc-pz-lbl" id="hcPzLbl">Slide the piece into the gap</div>' +
+        '<div class="hc-pz-stage" id="hcPzStage"><img id="hcPzBg" alt="Picture with a gap" draggable="false">' +
+          '<img id="hcPzPiece" class="hc-pz-piece" alt="" draggable="false"></div>' +
+        '<div class="hc-pz-track" id="hcPzTrack"><div class="hc-pz-fill" id="hcPzFill"></div>' +
+          '<span class="hc-pz-hint">Drag the arrow to the right</span>' +
+          '<button type="button" class="hc-pz-knob" id="hcPzKnob" aria-labelledby="hcPzLbl">' +
+            '<span class="material-symbols-outlined">arrow_forward</span></button></div>' +
+      '</div>';
+    var wrap = document.getElementById('hcPz');
+    var bg = document.getElementById('hcPzBg'), piece = document.getElementById('hcPzPiece');
+    var track = document.getElementById('hcPzTrack'), knob = document.getElementById('hcPzKnob');
+    var fill = document.getElementById('hcPzFill');
+    bg.src = p.bg; piece.src = p.piece;
+    piece.style.width = (p.size / p.w * 100) + '%';
+    piece.style.top = (p.y / p.h * 100) + '%';
+    var maxX = p.w - p.size, x = 0, dragging = false, startPx = 0, startX = 0, t0 = 0, path = [], lastT = -99;
+    function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+    function place() {
+      piece.style.left = (x / p.w * 100) + '%';
+      var room = Math.max(1, track.clientWidth - knob.offsetWidth);
+      var k = (x / maxX) * room;
+      knob.style.left = k + 'px';
+      fill.style.width = (k + knob.offsetWidth / 2) + 'px';
+    }
+    function scale(viaPiece) {
+      // image px per screen px: the piece moves with the picture, the knob with the track
+      if (viaPiece) return p.w / Math.max(1, document.getElementById('hcPzStage').clientWidth);
+      return maxX / Math.max(1, track.clientWidth - knob.offsetWidth);
+    }
+    var viaPiece = false;
+    function pointX(e) { var t = e.touches && e.touches[0] ? e.touches[0] : (e.changedTouches && e.changedTouches[0]) || e; return t.clientX; }
+    function down(e, fromPiece) {
+      if (dragging) return;
+      dragging = true; viaPiece = fromPiece;
+      startPx = pointX(e); startX = x; t0 = now(); path = [[0, Math.round(x * 10) / 10]]; lastT = 0;
+      if (e.pointerId !== undefined && e.target.setPointerCapture) { try { e.target.setPointerCapture(e.pointerId); } catch (er) {} }
+      setMsg('');
+      if (e.cancelable) e.preventDefault();
+    }
+    function move(e) {
+      if (!dragging) return;
+      x = Math.min(maxX, Math.max(0, startX + (pointX(e) - startPx) * scale(viaPiece)));
+      place();
+      var t = Math.round(now() - t0);
+      if (t - lastT >= 8 && path.length < 590) { path.push([t, Math.round(x * 10) / 10]); lastT = t; }
+      if (e.cancelable) e.preventDefault();
+    }
+    function up(e) {
+      if (!dragging) return;
+      dragging = false;
+      var t = Math.round(now() - t0);
+      var fx = Math.round(x * 10) / 10;
+      if (path.length >= 600) path.length = 599;
+      path.push([Math.max(t, lastT), fx]);
+      if (x < 3) { x = 0; place(); return; } // a tap, not a drag
+      wrap.className = 'hc-pz busy';
+      sendPuzzle(p.token, fx, path);
+    }
+    var hasPtr = !!window.PointerEvent;
+    [[knob, false], [piece, true]].forEach(function (pair) {
+      var el = pair[0], fp = pair[1];
+      if (hasPtr) {
+        el.addEventListener('pointerdown', function (e) { down(e, fp); });
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+      } else {
+        el.addEventListener('mousedown', function (e) { down(e, fp); });
+        el.addEventListener('touchstart', function (e) { down(e, fp); }, { passive: false });
+      }
+    });
+    if (!hasPtr) {
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+      document.addEventListener('touchmove', move, { passive: false });
+      document.addEventListener('touchend', up);
+    }
+    place();
+  }
+
+  function sendPuzzle(token, x, path) {
+    setMsg('Checking...', true);
+    fetch(API + '/puzzle', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ puzzleToken: token, x: x, path: path, website: document.getElementById('hcWebsite').value })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
+    }).then(function (res) {
+      if (handleOk(res)) return;
+      setMsg(res.j.message || 'The check did not pass. Please try again.');
+      if (res.status === 403 && res.j.puzzle) { showPuzzle(res.j.puzzle); setMsg(res.j.message); return; }
+      if (res.status === 403) { firstStep(); return; }
+      var w = document.getElementById('hcPz'); if (w) w.className = 'hc-pz';
+    }).catch(function () {
+      setMsg('Network problem. Please check your connection and try again.');
+      firstStep();
+    });
+  }
+
   function restartCheck() {
+    if (!document.getElementById('hcForm') && !document.getElementById('hcPicArea')) { firstStep(); return; }
     if (BOTH && window.turnstile && tsWidget !== null) { tsToken = null; window.turnstile.reset(tsWidget); }
     loadChallenge();
   }
@@ -248,6 +378,12 @@
     sub.textContent = 'Please confirm you are not a robot. This keeps the owner\'s number safe from automated scraping.';
     setMsg('');
     ov.classList.add('open');
+    firstStep();
+  }
+
+  // Step 1: picture code (and Cloudflare when its keys are set).
+  function firstStep() {
+    sub.textContent = 'Please confirm you are not a robot. This keeps the owner\'s number safe from automated scraping.';
     if (BOTH) {
       body.innerHTML = '<div id="hcPicArea"></div><div class="hc-widget hc-ts" id="hcTs"></div>' +
         '<button type="button" class="hc-btn hc-go" id="hcGo"><span class="material-symbols-outlined">verified_user</span>Verify</button>';
