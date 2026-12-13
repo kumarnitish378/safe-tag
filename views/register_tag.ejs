@@ -42,7 +42,7 @@
 
     <% if (errors._form) { %><div class="flash flash-error"><span class="material-symbols-outlined" style="color:currentColor">error</span> <%= errors._form %></div><% } %>
 
-    <form method="POST" action="/register/<%= tag_id %>">
+    <form method="POST" action="/register/<%= tag_id %>" data-once data-busy-label="Activating, please wait...">
         <%- include('layout/_csrf') %>
         <% if (typeof chosenType !== 'undefined' && chosenType) { %><input type="hidden" name="chosen_type" value="<%= chosenType %>"><% } %>
 
@@ -197,6 +197,33 @@
   </div>
 </section>
 
+<script>
+  // One tap is enough: lock the button and show progress so repeat taps on a
+  // slow connection don't send the form again.
+  (function(){
+    var forms = document.querySelectorAll('form[data-once]');
+    Array.prototype.forEach.call(forms, function(form){
+      form.addEventListener('submit', function(ev){
+        if (form.dataset.sending === '1') { ev.preventDefault(); return; }
+        form.dataset.sending = '1';
+        var btn = form.querySelector('button[type=submit]');
+        if (btn) {
+          btn.disabled = true;
+          btn.setAttribute('aria-busy', 'true');
+          btn.style.opacity = '.7';
+          btn.innerHTML = '<span class="material-symbols-outlined">hourglass_top</span> ' + (form.dataset.busyLabel || 'Saving, please wait...');
+        }
+      });
+      // Back button restores the page from cache: unlock it again.
+      window.addEventListener('pageshow', function(e){
+        if (!e.persisted) return;
+        form.dataset.sending = '';
+        var btn = form.querySelector('button[type=submit]');
+        if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.style.opacity = ''; }
+      });
+    });
+  })();
+</script>
 <script>
   document.getElementById('pinBtn').addEventListener('click', function(){
     if (!navigator.geolocation) { alert('Geolocation not available'); return; }
