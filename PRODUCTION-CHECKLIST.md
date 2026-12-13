@@ -52,7 +52,7 @@ mode** by design — no real money is charged.
 ## 4. Reset the admin password (Neon)
 
 Admins are **excluded** from the self-service "Forgot password" flow by design, so
-the production admin (`nitish.ns378@gmail.com`) is reset directly in the database.
+the production admin account (its sign-in email) is reset directly in the database.
 Run from the project root (uses the direct Neon URL in `.env.production`):
 
 ```bash
@@ -63,7 +63,7 @@ node -e "process.stdout.write(require('bcryptjs').hashSync('YOUR_NEW_PASSWORD',1
 #    UPDATE users
 #    SET password_hash = '<PASTE_HASH>', is_admin = true, is_active = true,
 #        reset_token = NULL, reset_token_expiry = NULL
-#    WHERE email = 'nitish.ns378@gmail.com';
+#    WHERE email = '<admin email>';
 
 # 3) Apply it over the DIRECT (unpooled) Neon connection
 DIRECT=$(grep '^DATABASE_URL_UNPOOLED=' .env.production | cut -d= -f2-)

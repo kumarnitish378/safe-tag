@@ -301,7 +301,7 @@ Both servers booted in the sandbox; 22 pages exercised; all returned HTTP 200 wi
 | CSV download | POST /manufacturer/batch/new → text/csv, 3 unique tags | ✓ |
 | QR PNG | /qr/TESTACT1 → image/png, 741 bytes | ✓ |
 | **CSRF — Reject** | POST /register/TESTINAC without `_csrf` field | bounced 302 with flash "Your session expired. Please reload the page and try again." ✓ |
-| **CSRF — Accept** | POST /register/TESTINAC with valid `_csrf` from the GET form | activated tag, redirected to /emergency/TESTINAC?activated=1, profile shows Nitish Kumar / B+ / Penicillin ✓ |
+| **CSRF — Accept** | POST /register/TESTINAC with valid `_csrf` from the GET form | activated tag, redirected to /emergency/TESTINAC?activated=1, profile shows the submitted test name / blood group / allergy ✓ |
 | **CSRF — Login flow** | POST /login with valid `_csrf` → /dashboard renders "My SafeTags" ✓ |
 | **Homepage Manufacturer button** | "Manufacturer Login" (hero), "Become a Manufacturer" (CTA section), "For manufacturers" (heading) all present | ✓ |
 | **EJS lint** | `ejs.compile()` against every .ejs file (23 templates) | all compile ✓ |
@@ -335,7 +335,7 @@ cd D:\safe-tag-project
 # Clean up the stale lock files from the Linux sandbox (if Windows lets you):
 del /F .git\config.lock .git\index.lock .git\HEAD.lock 2>$null
 git add .
-git -c user.name="NITISH KUMAR" -c user.email="nitish.ns378@gmail.com" `
+git -c user.name="<your name>" -c user.email="<your email>" `
   commit -m "feat: CSRF protection at Node.js layer + manufacturer CTAs on homepage
 
 - Add per-session CSRF token middleware in server.js (ensureCsrfToken)
