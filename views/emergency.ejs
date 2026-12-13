@@ -520,7 +520,7 @@ html, body { background: var(--cream); margin: 0; padding: 0; }
 
   window.revealContact = function () {
     var p = dec(C.p), s = dec(C.s), w = dec(C.w);
-    var waMsg = encodeURIComponent('🚨 I found someone with a SafeTag ID: ' + tagId + '. Person: ' + name);
+    var waMsg = encodeURIComponent('I found someone with a SafeTag ID: ' + tagId + '. Person: ' + name);
     var ico = '<span class="material-symbols-outlined">call</span> ';
     var waIco = '<span class="material-symbols-outlined">chat</span> ';
     var html = '';
@@ -552,7 +552,7 @@ html, body { background: var(--cream); margin: 0; padding: 0; }
         var lng  = pos.coords.longitude.toFixed(5);
         var maps = 'https://maps.google.com/?q=' + lat + ',' + lng;
         var msg  = encodeURIComponent(
-          '🚨 EMERGENCY — I found someone with a SafeTag.\n' +
+          'EMERGENCY — I found someone with a SafeTag.\n' +
           'Tag ID: ' + tagId + '\n' +
           'Person: ' + name + '\n' +
           'My location: ' + maps
@@ -563,7 +563,7 @@ html, body { background: var(--cream); margin: 0; padding: 0; }
       },
       function () {
         var msg = encodeURIComponent(
-          '🚨 EMERGENCY — I found someone with a SafeTag.\n' +
+          'EMERGENCY — I found someone with a SafeTag.\n' +
           'Tag ID: ' + tagId + '\n' +
           'Person: ' + name + '\n' +
           '(Could not get precise location)'
