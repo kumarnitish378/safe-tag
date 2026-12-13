@@ -189,6 +189,12 @@ Split-screen layout:
   - Always includes `qr_image_url` column (URL to the `/qr/:tagId` endpoint)
   - Batches ≤ 500 tags: also includes `qr_png_base64` column (raw base64 PNG, ~2 KB/tag)
   - Batches > 500: `qr_image_url` only (avoids slow generation timeout)
+- **Sticker PDF** (`GET /manufacturer/batch/:id/stickers.pdf`, button "Download sticker PDF" on the batch page):
+  - Owner-only (same `manufacturerId` check as the CSV), paid batches with tags only; otherwise 404 / redirect to `/pay`.
+  - `lib/stickerPdf.js` (pdfkit) draws the approved **Classic** design, 100 x 70 mm, CMYK, each tag's own QR (error correction H) and a sticker number (`No. 0001`, in batch order). The amber strip's left side is left **blank** for a society/owner name.
+  - `?layout=a4` (default): A4, 8 per sheet (2 x 4), columns touch, 2 mm row gap, cut marks in the margins. `?layout=single`: one per page, 3 mm bleed + crop marks, for print shops.
+  - Wording on the right side comes from the `COPY` map by `batch.tagType` (vehicle = the Classic car copy; unknown/universal types get a generic "Scan me"). Add a `COPY` entry when you add a tag type.
+  - Fonts: subset Inter in `assets/fonts/` (OFL). Print at 100% / Actual size, never Fit to page.
 
 ---
 
