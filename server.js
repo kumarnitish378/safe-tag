@@ -26,6 +26,11 @@ const {
   isValidMobile,
   isValidEmail,
   calcBatchPrice,
+  normaliseCouponCode,
+  isValidCouponCode,
+  couponUsable,
+  applyCouponDiscount,
+  formatCoupon,
   validateListing,
   formatTag,
   formatProfile,
@@ -187,6 +192,17 @@ app.use(helmet({
 
 // Rate limiter for auth / sensitive POST endpoints — blunts brute-force and spam.
 // trust proxy is set to 1 above, so the limiter keys on the real client IP.
+// Coupon lookups: stop anyone guessing codes by brute force.
+const couponLimiter = process.env.NODE_ENV === 'test'
+  ? (req, res, next) => next()
+  : rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 40,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: 'Too many coupon attempts. Please wait a few minutes and try again.',
+    });
+
 const authLimiter = process.env.NODE_ENV === 'test'
   ? (req, res, next) => next() // disabled under tests (they hammer /login)
   : rateLimit({
@@ -1748,6 +1764,37 @@ app.get('/manufacturer/dashboard', requireManufacturer, async (req, res) => {
 });
 
 // Shared helper: generate tag rows for a paid batch (does NOT create the batch record)
+// Atomically take one use of a coupon. Returns false when it is inactive or used up.
+async function claimCouponUse(coupon) {
+  const where = { id: coupon.id, isActive: true };
+  if (coupon.maxUses != null) where.usedCount = { lt: coupon.maxUses };
+  const r = await prisma.coupon.updateMany({ where, data: { usedCount: { increment: 1 } } });
+  return r.count === 1;
+}
+
+// Live price check for the batch form: GET /manufacturer/coupon/check?code=X&quantity=N
+app.get('/manufacturer/coupon/check', couponLimiter, requireManufacturer, async (req, res) => {
+  const code = normaliseCouponCode(req.query.code);
+  const quantity = parseInt(req.query.quantity, 10) || 0;
+  if (quantity < 1 || quantity > 10000) {
+    return res.status(400).json({ valid: false, error: 'Quantity must be between 1 and 10,000' });
+  }
+  try {
+    const coupon = isValidCouponCode(code)
+      ? await prisma.coupon.findUnique({ where: { code } })
+      : null;
+    if (!couponUsable(coupon)) {
+      return res.json({ valid: false, error: 'This coupon code is not valid or has been used up.' });
+    }
+    const base = calcBatchPrice(quantity);
+    const { discount, total } = applyCouponDiscount(base, coupon.percentOff);
+    return res.json({ valid: true, code: coupon.code, percent_off: coupon.percentOff,
+                      base_paise: base, discount_paise: discount, total_paise: total });
+  } catch (e) {
+    return res.status(500).json({ valid: false, error: 'Server error' });
+  }
+});
+
 async function generateTagsForBatch(batchId, manufacturerId, quantity, batchName, tagType = 'medical') {
   const existingIds = new Set(
     (await prisma.tag.findMany({ select: { tagId: true } })).map(t => t.tagId)
@@ -1807,13 +1854,44 @@ app.post('/manufacturer/batch/new', requireManufacturer, async (req, res) => {
     return renderForm({ _form: 'Please choose a valid tag type' });
   }
 
-  const amountPaise = calcBatchPrice(quantity);
+  const couponCode = normaliseCouponCode(req.body.coupon_code);
+  const basePaise = calcBatchPrice(quantity);
 
   try {
+    let coupon = null;
+    if (couponCode) {
+      coupon = isValidCouponCode(couponCode)
+        ? await prisma.coupon.findUnique({ where: { code: couponCode } })
+        : null;
+      if (!couponUsable(coupon)) {
+        return renderForm({ _form: 'This coupon code is not valid or has been used up.' });
+      }
+    }
+    const { discount, total: amountPaise } = coupon
+      ? applyCouponDiscount(basePaise, coupon.percentOff)
+      : { discount: 0, total: basePaise };
+
+    // Free batch (100% coupon): claim one use, skip Razorpay, generate tags now.
+    if (coupon && amountPaise === 0) {
+      if (!(await claimCouponUse(coupon))) {
+        return renderForm({ _form: 'This coupon code is not valid or has been used up.' });
+      }
+      const freeBatch = await prisma.tagBatch.create({
+        data: { manufacturerId: mfr.id, batchName, tagType, quantity,
+                paidAmount: 0, paymentStatus: 'paid',
+                couponCode: coupon.code, discountAmount: discount },
+      });
+      await generateTagsForBatch(freeBatch.id, mfr.id, quantity, batchName, tagType);
+      req.flash('success', `Coupon ${coupon.code} applied — ${quantity} tag IDs generated free. Download the CSV below.`);
+      return res.redirect(`/manufacturer/batch/${freeBatch.id}`);
+    }
+
     // Always create a pending batch first — tags are generated only after payment confirmed
     const batch = await prisma.tagBatch.create({
       data: { manufacturerId: mfr.id, batchName, tagType, quantity,
-              paidAmount: amountPaise, paymentStatus: 'pending' },
+              paidAmount: amountPaise, paymentStatus: 'pending',
+              couponCode: coupon ? coupon.code : null,
+              discountAmount: coupon ? discount : null },
     });
 
     if (DUMMY_PAYMENT) {
@@ -1882,6 +1960,13 @@ app.post('/manufacturer/batch/:id/pay-verify', requireManufacturer, async (req, 
       where: { id },
       data: { paymentStatus: 'paid', razorpayPaymentId: req.body.razorpay_payment_id || null },
     });
+    if (batch.couponCode) {
+      // Paid with a part-discount: count the use. Never block a payment that went through.
+      await prisma.coupon.updateMany({
+        where: { code: batch.couponCode },
+        data: { usedCount: { increment: 1 } },
+      }).catch((err) => console.error('[coupon] use count', err));
+    }
 
     await generateTagsForBatch(id, mfr.id, batch.quantity, batch.batchName, batch.tagType);
     req.flash('success', `Payment confirmed — ${batch.quantity} tag IDs generated. Download the CSV below.`);
@@ -2088,6 +2173,56 @@ app.get('/admin', requireAdmin, async (req, res) => {
     console.error(e);
     res.render('admin/dashboard', { title: 'Admin dashboard', stats: {}, recent: [] });
   }
+});
+
+// ---- Admin: coupons for manufacturer batches ----
+app.get('/admin/coupons', requireAdmin, async (req, res) => {
+  try {
+    const coupons = await prisma.coupon.findMany({ orderBy: { createdAt: 'desc' } });
+    res.render('admin/coupons', { title: 'Coupons', coupons: coupons.map(formatCoupon), errors: {}, values: {} });
+  } catch (e) {
+    res.render('admin/coupons', { title: 'Coupons', coupons: [], errors: {}, values: {} });
+  }
+});
+
+app.post('/admin/coupons', requireAdmin, async (req, res) => {
+  const code = normaliseCouponCode(req.body.code);
+  const percentOff = parseInt(req.body.percent_off, 10);
+  const maxUsesRaw = String(req.body.max_uses || '').trim();
+  const maxUses = maxUsesRaw === '' ? null : parseInt(maxUsesRaw, 10);
+  const errors = {};
+  if (!isValidCouponCode(code)) errors.code = 'Use 3–32 letters, numbers or dashes.';
+  if (!Number.isInteger(percentOff) || percentOff < 1 || percentOff > 100) errors.percent_off = 'Percent off must be 1–100.';
+  if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) errors.max_uses = 'Leave empty for no limit, or give 1 or more.';
+  try {
+    if (!errors.code && await prisma.coupon.findUnique({ where: { code } })) {
+      errors.code = 'This code already exists.';
+    }
+    if (Object.keys(errors).length) {
+      const coupons = await prisma.coupon.findMany({ orderBy: { createdAt: 'desc' } });
+      return res.status(400).render('admin/coupons', {
+        title: 'Coupons', coupons: coupons.map(formatCoupon), errors, values: req.body,
+      });
+    }
+    await prisma.coupon.create({ data: { code, percentOff, maxUses } });
+    req.flash('success', `Coupon ${code} created.`);
+  } catch (e) {
+    console.error('[admin coupons]', e);
+    req.flash('error', 'Could not create the coupon.');
+  }
+  res.redirect('/admin/coupons');
+});
+
+app.post('/admin/coupons/:id/toggle', requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const coupon = await prisma.coupon.findUnique({ where: { id } });
+    if (coupon) {
+      await prisma.coupon.update({ where: { id }, data: { isActive: !coupon.isActive } });
+      req.flash('success', `Coupon ${coupon.code} ${coupon.isActive ? 'switched off' : 'switched on'}.`);
+    }
+  } catch (e) { req.flash('error', 'Failed.'); }
+  res.redirect('/admin/coupons');
 });
 
 app.get('/admin/manufacturers', requireAdmin, async (req, res) => {

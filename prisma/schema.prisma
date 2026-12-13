@@ -142,12 +142,28 @@ model TagBatch {
   paymentStatus     String   @default("pending") @map("payment_status")
   razorpayOrderId   String?  @map("razorpay_order_id")
   razorpayPaymentId String?  @map("razorpay_payment_id")
+  couponCode        String?  @map("coupon_code")
+  discountAmount    Int?     @map("discount_amount")
   createdAt         DateTime @default(now()) @map("created_at")
 
   manufacturer Manufacturer @relation(fields: [manufacturerId], references: [id])
   tags         Tag[]
 
   @@map("tag_batches")
+}
+
+// Admin-created discount codes for manufacturer tag batches.
+// percentOff 100 makes a batch free (Razorpay is skipped).
+model Coupon {
+  id         Int      @id @default(autoincrement())
+  code       String   @unique
+  percentOff Int      @map("percent_off")
+  maxUses    Int?     @map("max_uses")
+  usedCount  Int      @default(0) @map("used_count")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("coupons")
 }
 
 model ProductListing {
