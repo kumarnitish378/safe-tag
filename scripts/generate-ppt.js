@@ -91,7 +91,7 @@ function rightPhoto(s, imgPath, startX = 8.5) {
   s.addShape(pptx.ShapeType.rect, { x: 0, y: 7.12, w: '100%', h: 0.38, fill: { color: C.teal } });
 
   // Logo + brand name
-  s.addImage({ path: img('websiteLogo.png'), x: 0.5, y: 0.55, w: 1.3, h: 1.3 });
+  s.addImage({ path: img('faviconIcon.png'), x: 0.5, y: 0.55, w: 1.3, h: 1.3 });
   s.addText('SafeTag', { x: 2.0, y: 0.62, w: 5.5, h: 1.1, fontSize: 52, bold: true, color: C.white, fontFace: F });
   s.addText('Scan. Know. Save a Life.', { x: 0.5, y: 1.85, w: 7.0, h: 0.55, fontSize: 21, color: C.tealL, fontFace: F });
 
@@ -484,7 +484,7 @@ function rightPhoto(s, imgPath, startX = 8.5) {
   s.addShape(pptx.ShapeType.rect, { x: 0, y: 0,    w: '100%', h: 0.42, fill: { color: C.teal } });
   s.addShape(pptx.ShapeType.rect, { x: 0, y: 7.08, w: '100%', h: 0.42, fill: { color: C.teal } });
 
-  s.addImage({ path: img('websiteLogo.png'), x: 0.5, y: 0.65, w: 1.45, h: 1.45 });
+  s.addImage({ path: img('faviconIcon.png'), x: 0.5, y: 0.65, w: 1.45, h: 1.45 });
   s.addText('SafeTag', { x: 2.15, y: 0.7, w: 4.8, h: 1.1, fontSize: 48, bold: true, color: C.white, fontFace: F });
   s.addText('Scan. Know. Save a Life.', { x: 0.5, y: 1.9, w: 6.5, h: 0.55, fontSize: 19, color: C.tealL, fontFace: F });
 
