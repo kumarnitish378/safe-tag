@@ -249,6 +249,12 @@
     .pitem b{font-family:'Sora';color:var(--navy);display:block;margin-bottom:.15rem}
     .pitem p{color:var(--muted);font-size:.92rem}
     @media(max-width:720px){.privacy-grid{grid-template-columns:1fr}}
+    .biz{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:2rem}
+    .biz .pitem .ic{color:var(--teal-d)}
+    .biz-foot{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin-top:1.8rem}
+    .biz-price{font-family:'Sora';font-weight:700;color:var(--navy)}
+    .biz-price span{display:block;font-family:inherit;font-weight:400;font-size:.9rem;color:var(--muted)}
+    @media(max-width:720px){.biz{grid-template-columns:1fr}}
     /* faq */
     details{border:1px solid var(--line);border-radius:14px;padding:0 1.2rem;margin-bottom:.75rem;background:#fff}
     summary{cursor:pointer;font-weight:700;font-family:'Sora';color:var(--navy);padding:1.1rem 0;list-style:none;
@@ -292,6 +298,8 @@
         <a href="#story">Why SafeTag</a>
         <a href="#how">How it works</a>
         <a href="#uses">Who it's for</a>
+        <a href="#societies">For societies</a>
+        <a href="#brands">For brands</a>
         <a href="blog/index.html">Blog</a>
         <a href="#faq">FAQ</a>
       </nav>
@@ -468,6 +476,45 @@
     </div>
   </section>
 
+  <!-- FOR HOUSING SOCIETIES & CAR OWNERS -->
+  <section class="section" id="societies" style="background:var(--cream)">
+    <div class="wrap">
+      <span class="eyebrow"><span class="material-symbols-outlined">directions_car</span>For housing societies &amp; car owners</span>
+      <h2 style="margin-top:1rem">No more parking fights in your society.</h2>
+      <p class="lead">One SafeTag sticker on each windscreen. If a car blocks someone, they scan it and call the owner in one tap, without ever seeing the owner's number.</p>
+      <div class="biz">
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">phone_in_talk</span></div><div><b>Every car reachable</b><p>Blocked gate, wrong parking, lights left on: the owner gets a call, not a scratch on the car.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">visibility_off</span></div><div><b>No number on the car</b><p>The mobile number stays hidden behind Call, SMS and WhatsApp buttons. Nothing personal is printed.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">apartment</span></div><div><b>Your society's name on it</b><p>Each sticker carries your society name and its own number. Waterproof vinyl, 100 x 70 mm.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">bolt</span></div><div><b>Easy for residents</b><p>We print and hand over the stickers. Each resident scans once and adds the car number and mobile. No app for anyone.</p></div></div>
+      </div>
+      <div class="biz-foot">
+        <div class="biz-price">Rs 99 per car sticker<span>plus GST</span></div>
+        <a class="btn" href="mailto:contact@sftg.in?subject=Car%20stickers%20for%20our%20society">Get stickers for your society →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOR BRANDS -->
+  <section class="section" id="brands">
+    <div class="wrap">
+      <span class="eyebrow"><span class="material-symbols-outlined">storefront</span>For brands &amp; manufacturers</span>
+      <h2 style="margin-top:1rem">Give every product you sell a free smart tag.</h2>
+      <p class="lead">We send you unique SafeTag codes. You print them on the tag, a sticker, the warranty card or the product itself. Your buyer activates it once, and a lost bag can find its way back, with your name on it.</p>
+      <div class="biz">
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">factory</span></div><div><b>Nothing changes in your factory</b><p>Print or laser the code in your normal run. No new supplier, no hardware.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">workspace_premium</span></div><div><b>A clear reason to pick your product</b><p>Shops sell QR bag tags for Rs 299 and up. Your buyer gets one free in the box.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">lock</span></div><div><b>Safe for your buyers</b><p>No phone number on the product. The owner controls what a finder sees.</p></div></div>
+        <div class="pitem"><div class="ic"><span class="material-symbols-outlined">qr_code_2</span></div><div><b>Up to 10,000 codes a batch</b><p>Ready to print, each one unique. Bag tags, luggage, kids' bags, helmets and more.</p></div></div>
+      </div>
+      <div class="biz-foot">
+        <div class="biz-price">Rs 10 per code, GST extra<span>500 free codes for a pilot on one model</span></div>
+        <a class="btn" href="mailto:contact@sftg.in?subject=Free%20SafeTag%20pilot%20for%20our%20brand">Start a free pilot →</a>
+        <a class="btn-ghost" href="demo/lost-bag.html">See what a finder sees</a>
+      </div>
+    </div>
+  </section>
+
   <!-- FEATURES -->
   <section class="section">
     <div class="wrap center">
@@ -566,7 +613,7 @@
           <p style="margin-top:.8rem;color:#9fb3c8">Scan. Know. Save a Life.<br>India's QR + NFC emergency identity tag.</p>
         </div>
         <div class="fcol"><h4>Product</h4><a href="https://safe-tag.onrender.com/store" target="_blank" rel="noopener">Shop tags</a><a href="https://safe-tag.onrender.com/demo" target="_blank" rel="noopener">Live demo</a><a href="#how">How it works</a><a href="#faq">FAQ</a></div>
-        <div class="fcol"><h4>Company</h4><a href="#story">Our mission</a><a href="#uses">Who it's for</a><a href="https://safe-tag.onrender.com" target="_blank" rel="noopener">Sign in</a></div>
+        <div class="fcol"><h4>Company</h4><a href="#story">Our mission</a><a href="#uses">Who it's for</a><a href="#societies">For housing societies</a><a href="#brands">For brands</a><a href="https://safe-tag.onrender.com" target="_blank" rel="noopener">Sign in</a></div>
         <div class="fcol"><h4>Contact</h4><a href="mailto:contact@sftg.in">contact@sftg.in</a><a href="https://safe-tag.onrender.com" target="_blank" rel="noopener">safe-tag.onrender.com</a></div>
       </div>
       <div class="fbottom">
