@@ -46,6 +46,7 @@ const {
 
 const tagTypes = require('./lib/tagTypes');
 const humanCheck = require('./lib/humanCheck');
+const sliderPuzzle = require('./lib/sliderPuzzle');
 const { buildStickerPdf } = require('./lib/stickerPdf');
 
 const app = express();
@@ -648,43 +649,86 @@ app.get(CONTACT_CODE + '/challenge', challengeLimiter, async (req, res) => {
 });
 
 // Numbers for one tag, keyed by the field name the page buttons use.
+// medical is true for /emergency tags and DEMO: those skip the slide puzzle so a helper is quick.
 async function contactNumbersFor(code) {
   if (code === 'DEMO') {
-    return { primary: DEMO_PROFILE.mobile_primary, secondary: DEMO_PROFILE.mobile_secondary, whatsapp: DEMO_PROFILE.owner_whatsapp };
+    return { medical: true, nums: { primary: DEMO_PROFILE.mobile_primary, secondary: DEMO_PROFILE.mobile_secondary, whatsapp: DEMO_PROFILE.owner_whatsapp } };
   }
   const tag = await prisma.tag.findUnique({ where: { tagId: code }, include: { profile: true } });
   if (!tag || !tag.isActive) return null;
   const type = tagTypes.effectiveType(tag);
   if (tagTypes.isMedical(type)) {
     if (!tag.profile) return null;
-    return { primary: tag.profile.mobilePrimary, secondary: tag.profile.mobileSecondary, whatsapp: tag.profile.ownerWhatsapp };
+    return { medical: true, nums: { primary: tag.profile.mobilePrimary, secondary: tag.profile.mobileSecondary, whatsapp: tag.profile.ownerWhatsapp } };
   }
   const gp = await prisma.tagProfile.findUnique({ where: { tagId: code } });
   if (!gp) return null;
   const p = JSON.parse(gp.data || '{}');
-  return { contact: p.contact, phone: p.phone, whatsapp: p.whatsapp };
+  return { medical: false, nums: { contact: p.contact, phone: p.phone, whatsapp: p.whatsapp } };
 }
 
+function linksFrom(nums) {
+  const contacts = {};
+  for (const [k, v] of Object.entries(nums)) {
+    const l = humanCheck.linksFor(v);
+    if (l) contacts[k] = l;
+  }
+  return contacts;
+}
+
+// Last step: hand out the links, counting the reveal against the per-tag limit.
+function sendContacts(res, code, contacts) {
+  if (!humanCheck.allowReveal(code)) {
+    return res.status(429).json({ ok: false, message: 'This tag has been contacted many times in the last hour. Please try again later.' });
+  }
+  return res.json({ ok: true, contacts });
+}
+
+// Step 1: picture code (+ Turnstile). Medical/DEMO get the links here; every other tag
+// gets a slide puzzle next (step 2 below).
 app.post(CONTACT_CODE, contactLimiter, async (req, res) => {
   const code = req.params.code;
   res.set('Cache-Control', 'no-store');
   try {
     if (req.body && req.body.website) return res.status(403).json({ ok: false, message: 'Check failed.' }); // honeypot
-    const passed = await humanCheck.verify(code, req.body, req.ip, hcCookie(req));
+    const bind = hcCookie(req);
+    const passed = await humanCheck.verify(code, req.body, req.ip, bind);
     if (!passed) return res.status(403).json({ ok: false, message: 'The check did not pass. Please try again.' });
 
-    const nums = await contactNumbersFor(code);
-    if (!nums) return res.status(404).json({ ok: false, message: 'Tag not found.' });
-    const contacts = {};
-    for (const [k, v] of Object.entries(nums)) {
-      const l = humanCheck.linksFor(v);
-      if (l) contacts[k] = l;
-    }
+    const found = await contactNumbersFor(code);
+    if (!found) return res.status(404).json({ ok: false, message: 'Tag not found.' });
+    const contacts = linksFrom(found.nums);
     if (!Object.keys(contacts).length) return res.status(404).json({ ok: false, message: 'No contact on this tag.' });
-    if (!humanCheck.allowReveal(code)) {
-      return res.status(429).json({ ok: false, message: 'This tag has been contacted many times in the last hour. Please try again later.' });
+    if (!found.medical) return res.json({ ok: true, puzzle: sliderPuzzle.newPuzzle(code, bind, 1) });
+    return sendContacts(res, code, contacts);
+  } catch (e) {
+    return res.status(500).json({ ok: false, message: 'Something went wrong. Please try again.' });
+  }
+});
+
+// Step 2 (non-medical tags): slide the piece into the gap. The puzzle token is tied to the
+// same cookie and tag, used once, and only issued after step 1 passed. A miss gives a new
+// puzzle; after MAX_TRIES misses the finder starts again from the numbers.
+app.post(CONTACT_CODE + '/puzzle', contactLimiter, async (req, res) => {
+  const code = req.params.code;
+  res.set('Cache-Control', 'no-store');
+  try {
+    const b = req.body || {};
+    if (b.website) return res.status(403).json({ ok: false, message: 'Check failed.' }); // honeypot
+    const bind = hcCookie(req);
+    const x = Number(b.x);
+    const result = sliderPuzzle.checkPuzzle(code, String(b.puzzleToken || ''), x, b.path, bind);
+    if (!result.ok) {
+      if (result.tryNo >= 1 && result.tryNo < sliderPuzzle.MAX_TRIES) {
+        return res.status(403).json({ ok: false, message: 'The piece did not fit. Please try this new puzzle.', puzzle: sliderPuzzle.newPuzzle(code, bind, result.tryNo + 1) });
+      }
+      return res.status(403).json({ ok: false, restart: true, message: 'The check did not pass. Please start again.' });
     }
-    return res.json({ ok: true, contacts });
+    const found = await contactNumbersFor(code);
+    if (!found) return res.status(404).json({ ok: false, message: 'Tag not found.' });
+    const contacts = linksFrom(found.nums);
+    if (!Object.keys(contacts).length) return res.status(404).json({ ok: false, message: 'No contact on this tag.' });
+    return sendContacts(res, code, contacts);
   } catch (e) {
     return res.status(500).json({ ok: false, message: 'Something went wrong. Please try again.' });
   }
