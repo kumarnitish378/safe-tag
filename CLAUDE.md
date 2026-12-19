@@ -235,6 +235,16 @@ Split-screen layout:
 - nodemailer options include `connectionTimeout`, `greetingTimeout`, `socketTimeout` to fail fast
 - Emails use HTML templates with inline CSS (no external stylesheets — email clients strip them)
 - `ADMIN_EMAIL` fallback: `contact@sftg.in`
+- `SMTP_FROM` (optional): the address people see on every SafeTag email, e.g. `contact@sftg.in`. Falls back to `SMTP_USER`. Use it so the sign-in mailbox (which may carry a personal name) never shows as the sender.
+- Zoho Mail (sftg.in, India region): `SMTP_HOST=smtp.zoho.in`, `SMTP_PORT=465` (SSL; port 465 turns on `secure` automatically), `SMTP_USER` = the Zoho mailbox, `SMTP_PASS` = a Zoho app-specific password.
+
+## Owner alerts (`lib/ownerAlert.js`)
+- When an **active** tag is scanned (`/t/:code` and the legacy long URL), the owner gets an email: tag name, time in IST, link to the dashboard. Fire-and-forget; never delays or breaks the page.
+- Only types where a scan means "someone found this": medical, pet, vehicle, lost & found (`reveal-on-scan` / `contact-relay`). Cards, catalogs, social, links and surveys don't alert.
+- Recipient: owner account email first, then the email saved on the tag profile. Nothing about the owner is shown to the finder, and nothing about the finder (IP, device) goes in the email.
+- Skipped for: link-preview bots and scripts (user agent), HEAD requests, the logged-in owner, and tags activated in the same browser session (`session.ownTags`).
+- Rate limit (in memory, per tag): one scan alert per 15 minutes, max 8 a day. Finder messages via `POST /t/:code/notify` are emailed too, max 5 an hour.
+- No SMTP settings means no alerts; scans work as before.
 
 ---
 
@@ -249,6 +259,7 @@ Split-screen layout:
 | `SMTP_PORT` | `587` |
 | `SMTP_USER` | Gmail address |
 | `SMTP_PASS` | Gmail App Password |
+| `SMTP_FROM` | `contact@sftg.in` (sender people see; optional) |
 | `ADMIN_EMAIL` | `contact@sftg.in` |
 | `SECURE_COOKIES` | `true` |
 

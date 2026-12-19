@@ -26,5 +26,7 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
+      - key: SMTP_FROM
+        sync: false          # e.g. contact@sftg.in (sender shown on owner alerts and other emails)
       - key: ADMIN_EMAIL
         sync: false
