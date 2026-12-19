@@ -47,6 +47,7 @@ const {
 const tagTypes = require('./lib/tagTypes');
 const humanCheck = require('./lib/humanCheck');
 const sliderPuzzle = require('./lib/sliderPuzzle');
+const ownerAlert = require('./lib/ownerAlert');
 const { buildStickerPdf } = require('./lib/stickerPdf');
 
 const app = express();
@@ -130,12 +131,12 @@ function sendResetEmail({ to, name, resetUrl }) {
     const transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
       port: parseInt(process.env.SMTP_PORT || '587', 10),
-      secure: false,
+      secure: parseInt(process.env.SMTP_PORT || '587', 10) === 465,
       auth: { user: SMTP_USER, pass: SMTP_PASS },
       connectionTimeout: 6000, greetingTimeout: 6000, socketTimeout: 8000,
     });
     transporter.sendMail({
-      from: `"SafeTag" <${SMTP_USER}>`,
+      from: ownerAlert.smtpConfig().from,
       to,
       subject: 'Reset your SafeTag password',
       text: [
@@ -546,6 +547,7 @@ async function handleTagScan(req, res, tag_id, security_key) {
       data: { scanCount: { increment: 1 } },
     });
     if (tag.isActive) {
+      ownerAlert.onScan({ prisma, tag, req, baseUrl: BASE_URL });
       return res.redirect(`/emergency/${tag_id}`);
     }
     req.session.lastScannedTag = { tag_id, security_key };
@@ -581,6 +583,10 @@ app.get('/t/:code([a-zA-Z0-9]{8,9})', async (req, res) => {
       req.session.lastScannedTag = { tag_id: canonical, security_key: null };
       return req.session.save(() => res.redirect(`/register/${canonical}`));
     }
+
+    // Tell the owner their tag was scanned (email, rate-limited per tag;
+    // never blocks the page and never shows the finder anything about them).
+    ownerAlert.onScan({ prisma, tag, req, baseUrl: BASE_URL });
 
     // Universal tags resolve to the concrete type the owner chose at activation.
     const type = tagTypes.effectiveType(tag);
@@ -735,14 +741,14 @@ app.post(CONTACT_CODE + '/puzzle', contactLimiter, async (req, res) => {
 });
 
 // Contact-relay: a finder notifies the owner WITHOUT ever seeing their number.
-// The message is stored (and best-effort emailed) — the owner reads it in their
-// dashboard. Public, no auth.
+// The message is stored and emailed to the owner (rate-limited per tag); the
+// owner can also read it in their dashboard. Public, no auth.
 app.post('/t/:code([a-zA-Z0-9]{8,9})/notify', async (req, res) => {
   const code = req.params.code;
   try {
     const tag = await prisma.tag.findUnique({ where: { tagId: code } });
     if (!tag || !tag.isActive) return res.status(404).render('404', { title: 'Tag not found' });
-    const def = tagTypes.getType(tag.tagType);
+    const def = tagTypes.getType(tagTypes.effectiveType(tag));
     if (!def || def.privacy !== 'contact-relay') return res.status(404).render('404');
     if (req.body.website) return res.redirect(`/t/${code}?notified=1`); // honeypot
 
@@ -752,6 +758,7 @@ app.post('/t/:code([a-zA-Z0-9]{8,9})/notify', async (req, res) => {
       await prisma.submission.create({
         data: { tagId: code, data: JSON.stringify({ kind: 'contact', message, reply, at: new Date().toISOString() }) },
       });
+      ownerAlert.onMessage({ prisma, tagId: code, message, reply, baseUrl: BASE_URL });
     }
     return res.redirect(`/t/${code}?notified=1`);
   } catch (e) {
@@ -921,6 +928,7 @@ app.post('/register/:tag_id', async (req, res) => {
         }),
       );
       if (!activated) return showActive(tag.tagId);
+      ownerAlert.rememberOwnTag(req.session, tag.tagId);
       req.flash('success', 'Your tag is active.');
       return res.redirect(`/t/${tag.tagId}`);
     }
@@ -994,6 +1002,7 @@ app.post('/register/:tag_id', async (req, res) => {
     );
     if (!activated) return showActive(tag.tagId);
 
+    ownerAlert.rememberOwnTag(req.session, tag.tagId);
     req.flash('success', 'Your SafeTag is active. Save this page or share with family.');
     return res.redirect(`/emergency/${tagId}?activated=1`);
   } catch (e) {
@@ -1765,7 +1774,7 @@ app.post('/manufacturer/request-approval', authLimiter, requireManufacturer, asy
       const transporter = nodemailer.createTransport({
         host: process.env.SMTP_HOST || 'smtp.gmail.com',
         port: parseInt(process.env.SMTP_PORT || '587', 10),
-        secure: false,
+        secure: parseInt(process.env.SMTP_PORT || '587', 10) === 465,
         auth: { user: SMTP_USER, pass: SMTP_PASS },
         tls: { rejectUnauthorized: false },
         connectionTimeout: 6000,
@@ -1774,7 +1783,7 @@ app.post('/manufacturer/request-approval', authLimiter, requireManufacturer, asy
       });
       const reviewUrl = `${BASE_URL}/admin/manufacturers`;
       const mailOptions = {
-        from: `"SafeTag Platform" <${SMTP_USER}>`,
+        from: ownerAlert.smtpConfig().from,
         to: ADMIN_EMAIL,
         subject: `Manufacturer Approval Request — ${mfr.business_name}`,
         text: [
@@ -2805,7 +2814,7 @@ async function createStoreOrder({ userId, userEmail, product, quantity, paymentM
       const transporter = nodemailer.createTransport({
         host: process.env.SMTP_HOST || 'smtp.gmail.com',
         port: parseInt(process.env.SMTP_PORT || '587', 10),
-        secure: false,
+        secure: parseInt(process.env.SMTP_PORT || '587', 10) === 465,
         auth: { user: SMTP_USER, pass: SMTP_PASS },
         connectionTimeout: 6000,
         greetingTimeout: 6000,
@@ -2815,7 +2824,7 @@ async function createStoreOrder({ userId, userEmail, product, quantity, paymentM
       // Fire-and-forget — never block payment verification / order confirmation
       // on SMTP (a slow Gmail connection was hanging "Verifying payment...").
       transporter.sendMail({
-        from: `"SafeTag Orders" <${SMTP_USER}>`,
+        from: ownerAlert.smtpConfig().from,
         to: userEmail,
         subject: `Order Confirmed — SafeTag ${product.name}`,
         text: [
